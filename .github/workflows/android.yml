@@ -49,7 +49,7 @@ jobs:
           gradle --no-daemon -p android assembleDebug
           apk=$(find android/build/outputs/apk/debug -name '*.apk' -print -quit)
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
-          unzip -t "$apk" lib/arm64-v8a/libtdjsonjava.so assets/index.html assets/core.js assets/app.js assets/vendor/qrcode.js
+          unzip -t "$apk" lib/arm64-v8a/libtdjsonjava.so assets/index.html assets/core.js assets/app.js assets/viewer.js assets/viewer.css assets/vendor/qrcode.js
           cp "$apk" BloodScroll-android-arm64-debug.apk
       - uses: actions/upload-artifact@v7
         with:

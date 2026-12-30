@@ -1,0 +1,83 @@
+/* The viewer is a separate top-layer surface so it can also open over an article. */
+#viewer {
+  position:fixed; inset:0; width:100%; height:100%; max-height:none; max-width:none;
+  margin:0; border:0; border-radius:0; padding:0; overflow:hidden; background:#080a0cf5;
+  color:#fff; color-scheme:dark; user-select:none; overscroll-behavior:contain;
+  --vpad:max(18px,env(safe-area-inset-left),env(safe-area-inset-right));
+  --vbottom:max(15px,env(safe-area-inset-bottom));
+}
+#viewer::backdrop { background:#0009; }
+#viewer:focus { outline:none; }
+#viewer.full { background:#000; }
+#viewer .v-stage { position:absolute; inset:0; overflow:hidden; touch-action:none; }
+.v-stage .v-frame { position:absolute; left:50%; top:50%; max-width:none; max-height:none; transform-origin:center; -webkit-user-drag:none; }
+.v-stage.pan { cursor:grab; }
+.v-stage.pan:active { cursor:grabbing; }
+#viewer button { color:#fff; width:40px; height:40px; flex:none; padding:0; border-radius:50%; }
+#viewer button:hover, #viewer button:focus-visible { background:#ffffff22; }
+#viewer button:disabled { opacity:.3; }
+#viewer svg { width:21px; height:21px; filter:drop-shadow(0 1px 2px #0004); }
+#viewer .v-top, #viewer .v-bottom { display:flex; position:absolute; left:0; right:0; pointer-events:none; }
+#viewer .v-top { top:0; align-items:center; padding:max(10px,env(safe-area-inset-top)) var(--vpad) 36px; background:linear-gradient(#0009,transparent); }
+#viewer .v-top button, #viewer .v-bottom>* { pointer-events:auto; }
+.v-details { flex:1; min-width:0; margin-right:12px; text-shadow:0 1px 4px #000b; }
+.v-details strong,.v-details small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.v-details strong { font-size:15px; font-weight:600; }
+.v-details small { font-size:12px; color:#ffffffc9; margin-top:1px; }
+#viewer .v-close { margin-left:12px; }
+#viewer .v-forward { margin-right:12px; }
+#viewer .v-zoom { font-size:13px; font-variant-numeric:tabular-nums; min-width:56px; border-radius:8px; }
+#viewer .v-direction { position:absolute; top:50%; transform:translateY(-50%); background:#15171973; height:50px; width:50px; }
+#viewer .v-direction:hover { background:#ffffff26; }
+#viewer .v-prev { left:var(--vpad); }
+#viewer .v-next { right:var(--vpad); }
+#viewer .v-direction svg { height:32px; width:32px; }
+#viewer .v-bottom { bottom:0; flex-direction:column; align-items:center; gap:10px; padding:48px var(--vpad) var(--vbottom); background:linear-gradient(transparent,#000a); }
+#viewer .v-caption { font-size:14px; white-space:pre-wrap; max-height:min(20vh,124px); overflow:auto; max-width:min(100%,700px); padding:7px 14px; background:#0b0e12ad; border-radius:12px; user-select:text; line-height:1.45; }
+#viewer .v-strip { display:flex; gap:6px; justify-content:center; align-items:center; }
+#viewer .v-strip button { width:42px; height:38px; border-radius:6px; overflow:hidden; background:#30353a; opacity:.65; }
+#viewer .v-strip button:hover { opacity:1; }
+#viewer .v-strip button[aria-current=true] { opacity:1; outline:2px solid #fff; outline-offset:1px; width:54px; }
+#viewer .v-strip img { width:100%; height:100%; object-fit:cover; }
+#viewer .v-transport { padding:7px 12px 9px; display:flex; align-items:center; gap:6px; width:min(780px,100%); background:#16191ee6; box-shadow:0 4px 24px #0003; border-radius:17px; }
+#viewer .v-transport button { width:36px; height:36px; }
+#viewer .v-play svg, #viewer .v-strip svg { fill:currentColor; stroke:none; }
+#viewer .v-transport input { height:24px; cursor:pointer; padding:0; background:none; margin:0 3px; border:0; appearance:none; }
+#viewer .v-transport input::-webkit-slider-runnable-track { height:4px; background:linear-gradient(90deg,#fff var(--played),#ffffff48 var(--played)); border-radius:4px; }
+#viewer .v-transport input::-webkit-slider-thumb { appearance:none; height:12px; width:12px; border-radius:50%; margin-top:-4px; background:white; }
+.v-seek { flex:1; min-width:32px; }
+.v-volume { width:76px; }
+#viewer .v-transport time, #viewer .v-rate { font-size:13px; font-variant-numeric:tabular-nums; }
+#viewer .v-rate { width:68px; padding:3px; border-radius:6px; text-align:center; background:#ffffff19; color:#fff; }
+#viewer .v-rate option { background:#24272b; }
+#viewer .v-status { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#131518dd; padding:10px 16px; border-radius:18px; font-size:14px; width:max-content; max-width:76vw; text-align:center; }
+#viewer .v-status button { width:auto; padding:0 12px; color:#8ccaf7; border-radius:12px; }
+#viewer .v-chrome { transition:opacity .16s ease; }
+#viewer.idle { cursor:none; }
+#viewer.idle .v-chrome, #viewer.idle .v-chrome * { pointer-events:none; opacity:0; }
+#viewer.idle .v-stage { cursor:none; }
+@media (max-width:620px) {
+  #viewer { --vpad:max(8px,env(safe-area-inset-left),env(safe-area-inset-right)); }
+  #viewer .v-details { margin:0 4px; }
+  #viewer .v-top { flex-wrap:wrap; }
+  #viewer .v-top .v-details { flex-basis:100%; margin-bottom:6px; }
+  #viewer .v-details strong, #viewer .v-details small { max-width:calc(100% - 44px); }
+  #viewer .v-top .v-close { position:absolute; right:var(--vpad); top:max(10px,env(safe-area-inset-top)); }
+  #viewer .v-top .v-forward { margin-right:auto; }
+  #viewer .v-details strong { font-size:13px; }
+  #viewer .v-top button { width:34px; height:36px; }
+  #viewer .v-close, #viewer .v-forward { margin:0; }
+  #viewer .v-zoom { min-width:44px; font-size:11px; }
+  #viewer .v-direction { width:32px; height:38px; border-radius:12px; }
+  #viewer .v-direction svg { width:24px; }
+  #viewer .v-transport { padding:6px; gap:3px; flex-wrap:wrap; justify-content:space-between; }
+  #viewer .v-transport button { width:32px; height:32px; }
+  #viewer .v-seek { order:-1; flex-basis:100%; }
+  #viewer .v-volume { width:15%; }
+  #viewer .v-rate { width:60px; }
+  #viewer .v-transport time { font-size:12px; }
+  #viewer .v-strip button { width:29px; height:30px; }
+  #viewer .v-strip button[aria-current=true] { width:40px; }
+}
+@media (max-height:480px) { #viewer .v-strip, #viewer .v-caption {display:none;} #viewer .v-bottom {padding-bottom:6px;} }
+@media (prefers-reduced-motion:reduce) { #viewer .v-chrome { transition:none; } }

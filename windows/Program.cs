@@ -9,7 +9,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace BloodScroll;
 
-internal sealed class MainWindow : Form
+internal sealed partial class MainWindow : Form
 {
     [STAThread]
     private static void Main()
@@ -19,16 +19,6 @@ internal sealed class MainWindow : Form
         if (first) Application.Run(new MainWindow());
         else MessageBox.Show("BloodScroll is already open.", "BloodScroll");
     }
-
-    private const int WM_NCHITTEST = 0x0084;
-    private const int WM_NCLBUTTONDOWN = 0x00A1;
-    private const int HTCLIENT = 1;
-    private const int HTCAPTION = 2;
-
-    [DllImport("user32.dll")]
-    private static extern bool ReleaseCapture();
-    [DllImport("user32.dll")]
-    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
     private readonly WebView2 view = new() { Dock = DockStyle.Fill, AllowExternalDrop = false };
     private readonly string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BloodScroll");
@@ -42,51 +32,11 @@ internal sealed class MainWindow : Form
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1080, 800);
         MinimumSize = new Size(380, 480);
-        BackColor = Color.FromArgb(16, 12, 16);
+        BackColor = Color.FromArgb(23, 33, 43);
         DoubleBuffered = true;
         Controls.Add(view);
         Shown += Start;
         FormClosing += Stop;
-    }
-
-    protected override void OnLoad(EventArgs e)
-    {
-        base.OnLoad(e);
-        MaximizedBounds = Screen.FromControl(this).WorkingArea;
-    }
-
-    protected override void OnLocationChanged(EventArgs e)
-    {
-        base.OnLocationChanged(e);
-        if (WindowState == FormWindowState.Normal) MaximizedBounds = Screen.FromControl(this).WorkingArea;
-    }
-
-    protected override void WndProc(ref Message m)
-    {
-        if (m.Msg == WM_NCHITTEST)
-        {
-            base.WndProc(ref m);
-            if ((int)m.Result == HTCLIENT)
-            {
-                var point = PointToClient(Cursor.Position);
-                const int edge = 7;
-                bool left = point.X < edge, right = point.X > ClientSize.Width - edge;
-                bool top = point.Y < edge && point.X < ClientSize.Width - 150;
-                bool bottom = point.Y > ClientSize.Height - edge;
-                int hit = 0;
-                if (top && left) hit = 13;
-                else if (top && right) hit = 14;
-                else if (bottom && left) hit = 16;
-                else if (bottom && right) hit = 17;
-                else if (left) hit = 10;
-                else if (right) hit = 11;
-                else if (top) hit = 12;
-                else if (bottom) hit = 15;
-                if (hit != 0) m.Result = (IntPtr)hit;
-            }
-            return;
-        }
-        base.WndProc(ref m);
     }
 
     private bool HandleWindowCommand(string json)
@@ -100,15 +50,14 @@ internal sealed class MainWindow : Form
                 !root.TryGetProperty("action", out var action)) return false;
             switch (action.GetString())
             {
-                case "drag":
-                    ReleaseCapture();
-                    SendMessage(Handle, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, IntPtr.Zero);
+                case "drag": BeginTitleDrag(); break;
+                case "resize":
+                    if (root.TryGetProperty("edge", out var edge) && edge.TryGetInt32(out int hit)) BeginResize(hit);
                     break;
                 case "minimize": WindowState = FormWindowState.Minimized; break;
-                case "maximize":
-                    WindowState = WindowState == FormWindowState.Maximized
-                        ? FormWindowState.Normal : FormWindowState.Maximized;
-                    break;
+                case "maximize": ToggleMaximize(); break;
+                case "fullscreen": SetFullscreen(true); break;
+                case "exitFullscreen": SetFullscreen(false); break;
                 case "close": Close(); break;
             }
             return true;
@@ -124,7 +73,7 @@ internal sealed class MainWindow : Form
             if (closing) return;
             await view.EnsureCoreWebView2Async(env);
             if (closing) return;
-            view.DefaultBackgroundColor = Color.FromArgb(16, 12, 16);
+            view.DefaultBackgroundColor = BackColor;
             var web = view.CoreWebView2;
             web.Settings.AreHostObjectsAllowed = false;
             web.Settings.AreDevToolsEnabled = false;
@@ -168,8 +117,11 @@ internal sealed class MainWindow : Form
                 catch (ArgumentException) { /* Only strings are part of the bridge. */ }
             };
             await web.AddScriptToExecuteOnDocumentCreatedAsync("""
-                if (window === top) chrome.webview.addEventListener('message', e => window.receiveTD(e.data));
+                if (window === top) chrome.webview.addEventListener('message', e => {
+                    if (typeof e.data === 'string') window.receiveTD?.(e.data);
+                });
                 """);
+            web.NavigationCompleted += (_, e) => { if (e.IsSuccess) NotifyWindowState(true); };
             if (!closing) web.Navigate(LocalResources.Home);
         }
         catch (Exception ex)

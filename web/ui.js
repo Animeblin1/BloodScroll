@@ -16,7 +16,14 @@
     color:'M12 2A10 10 0 0 0 12 22c5 0-3-6 4-6 10 0 6-14-4-14ZM7 10h.2M12 7h.2M17 10h.2',
     language:'M2 5h13M8 2v3M5 9q2 6 7 8M12 5Q10 15 2 18M13 21l5-12 5 12M15 17h6',
     exit:'M10 4H4v16h6M10 12h12m-5-5 5 5-5 5', play:'M7 4l13 8-13 8Z',
-    copy:'M8 8h11v12H8zM5 16H3V4h12v2'
+    copy:'M8 8h11v12H8zM5 16H3V4h12v2',
+    prev:'M15 5l-7 7 7 7', next:'M9 5l7 7-7 7', pause:'M7 5h3v14H7zM14 5h3v14h-3z',
+    rotate:'M4 10a8.4 8.4 0 1 1 1.4 7M4 4v6h6',
+    zoomIn:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6M7 10h6M10 7v6',
+    zoomOut:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6M7 10h6',
+    contract:'M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6',
+    volume:'M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12',
+    muted:'M3 9h4l5-4v14l-5-4H3zM16 10l5 5M21 10l-5 5'
   };
   function icon(name) {
     const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg'), path=document.createElementNS(ns,'path');

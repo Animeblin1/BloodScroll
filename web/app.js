@@ -5,7 +5,42 @@
   const stream=$('stream'),end=$('end'),input=$('search').querySelector('input');
   if(window.chrome?.webview&&!window.Android){
     document.body.classList.add('windows');
-    const command=action=>{try{chrome.webview.postMessage(JSON.stringify({'@type':'windowCommand',action}));}catch{/* browser preview */}};
+    const command=window.windowCommand=(action,edge)=>chrome.webview.postMessage(JSON.stringify({'@type':'windowCommand',action,edge}));
+    // The WebView is a child HWND: the parent never receives its WM_NCHITTEST.
+    // Send only Windows HTLEFT..HTBOTTOMRIGHT; the OS handles the actual drag.
+    let canResize=true;
+    const cursors=['ew','ew','ns','nwse','nesw','ns','nesw','nwse'];
+    function edgeAt(e){
+      if(!canResize || e.pointerType==='touch')return 0;
+      const {clientX:x,clientY:y}=e, w=innerWidth,h=innerHeight;
+      const side=x<6?-1:x>=w-6?1:0, vertical=y<6?-1:y>=h-6?1:0;
+      if(!side&&!vertical)return 0;
+      if(y<12 && (x<12||x>=w-12))return x<12?13:14;
+      if(y>=h-12 && (x<12||x>=w-12))return x<12?16:17;
+      return vertical<0?12:vertical>0?15:side<0?10:11;
+    }
+    function cursor(edge){
+      const root=document.documentElement;
+      if(edge)root.style.setProperty('--resize-cursor',cursors[edge-10]+'-resize');
+      root.classList.toggle('resizing-edge',!!edge);
+    }
+    addEventListener('pointermove',e=>cursor(edgeAt(e)),true);
+    document.addEventListener('pointerleave',()=>cursor(0));
+    addEventListener('pointerdown',e=>{
+      const hit=edgeAt(e);
+      if(!hit||e.button!==0)return;
+      e.preventDefault();e.stopImmediatePropagation();
+      command('resize',hit);
+    },true);
+    chrome.webview.addEventListener?.('message',({data})=>{
+      if(data?.['@type']!=='windowState')return;
+      canResize=!data.maximized&&!data.fullscreen;
+      if(!canResize)cursor(0);
+      $('win-max').classList.toggle('maximized',data.maximized);
+      $('win-max').setAttribute('aria-label',data.maximized?'Восстановить окно':'Развернуть окно');
+      viewer.windowState(data.fullscreen);
+    });
+    $('connection').classList.add('idle');
     $('win-min').onclick=()=>command('minimize');
     $('win-max').onclick=()=>command('maximize');
     $('win-close').onclick=()=>command('close');
@@ -65,7 +100,9 @@
       case 'updateDeleteMessages':if(!u.from_cache)posts.deleted(u);break;
       case 'updateMessageSendFailed':toast('Не удалось отправить сообщение: '+u.error.message);break;
       case 'updateFile':dispatchEvent(new CustomEvent('blood-file',{detail:u.file}));break;
-      case 'updateConnectionState':$('connection').textContent=({connectionStateReady:'BloodScroll',connectionStateConnecting:'Подключение…',connectionStateUpdating:'Обновление…',connectionStateWaitingForNetwork:'Ожидание сети…'})[u.state['@type']]||'Подключение…'; break;
+      case 'updateConnectionState':
+        $('connection').classList.toggle('idle',u.state['@type']==='connectionStateReady');
+        $('connection').textContent=({connectionStateReady:'BloodScroll',connectionStateConnecting:'Подключение…',connectionStateUpdating:'Обновление…',connectionStateWaitingForNetwork:'Ожидание сети…'})[u.state['@type']]||'Подключение…'; break;
     }
   };
   function layout(){
@@ -168,6 +205,7 @@
     td('setNewsfeedRecommendedTabSelected',{is_selected:recommended}).catch(e=>toast(e.message));reload();
   }
   function onBack(){
+    if(viewer.back())return true;
     if($('modal').open){ui.close();return true;}
     if(!$('search').hidden){showSearch(false);if(page?.query)reload();return true;}
     return false;
@@ -181,7 +219,11 @@
   input.onsearch=()=>{if(!input.value&&page?.query)reload();};
   $('recommended').onclick=()=>switchTab(true);$('added').onclick=()=>switchTab(false);
   $('up').replaceChildren(icon('up'));$('up').onclick=()=>scrollTo(0,0);
-  addEventListener('keydown',e=>{ if(e.key==='Escape'&&onBack())e.preventDefault(); if(e.ctrlKey&&e.key==='f'&&authorized){e.preventDefault();showSearch(true);} });
+  addEventListener('keydown',e=>{
+    if(e.defaultPrevented)return;
+    if(e.key==='Escape'&&onBack())e.preventDefault();
+    if(e.ctrlKey&&e.key==='f'&&authorized&&!viewer.active){e.preventDefault();showSearch(true);}
+  });
   addEventListener('scroll',()=>{$('up').hidden=scrollY<innerHeight*1.25;if(bottom())more();},{passive:true});
   window.ready=async()=>{
     const epoch=clientEpoch;

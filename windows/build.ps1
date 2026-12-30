@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if (!$IsWindows) { throw 'Use PowerShell 7 on Windows x64.' }
-foreach ($file in 'index.html', 'core.js', 'vendor/qrcode.js') {
+foreach ($file in 'index.html', 'core.js', 'viewer.js', 'viewer.css', 'vendor/qrcode.js') {
     if (!(Test-Path "$PSScriptRoot/../web/$file") -or !(Get-Item "$PSScriptRoot/../web/$file").Length) {
         throw "Missing web/$file. Run bash build-core.sh at the repository root before packaging."
     }

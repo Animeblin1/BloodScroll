@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="auth.css">
   <link rel="stylesheet" href="discussion.css">
+  <link rel="stylesheet" href="viewer.css">
   <script src="themes.js"></script>
   <script src="core.js"></script>
 </head>
@@ -15,12 +16,11 @@
   <div id="wall"></div>
   <div id="titlebar">
     <div class="titlebar-drag">
-      <svg class="titlebar-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C9 7 3 10 3 15a9 9 0 0 0 18 0c0-5-6-8-9-14Z" fill="currentColor"/><path d="M7 15l11-5-2 9-4-3-2 2-1-3Z" fill="var(--header)"/></svg>
       <span>BloodScroll</span>
     </div>
     <div class="window-controls">
       <button id="win-min" aria-label="Свернуть окно"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6h10" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
-      <button id="win-max" aria-label="Развернуть окно"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button id="win-max" aria-label="Развернуть окно"><svg viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor"><rect class="maximize" x="1.5" y="1.5" width="9" height="9"/><path class="restore" d="M1.5 3.5h7v7h-7zM3.5 3V1.5h7v7H9"/></svg></button>
       <button id="win-close" aria-label="Закрыть окно"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
     </div>
   </div>
@@ -50,6 +50,7 @@
   <script src="auth.js"></script>
   <script src="discussion.js"></script>
   <script src="article.js"></script>
+  <script src="viewer.js"></script>
   <script src="posts.js"></script>
   <script src="settings.js"></script>
   <script src="app.js"></script>

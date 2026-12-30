@@ -64,6 +64,9 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        // The local viewer attaches the video after TDLib resolves the download.
+        // By then the original tap is no longer an active WebView user gesture.
+        settings.setMediaPlaybackRequiresUserGesture(false);
 
         File media = new File(getFilesDir(), "media");
         bridge = new TdBridge(web, new File(getNoBackupFilesDir(), "td"), media);
