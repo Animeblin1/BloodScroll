@@ -20,6 +20,8 @@ jobs:
           key: tdlib-android-arm64-${{ hashFiles('android/build-tdlib.sh') }}
       - uses: android-actions/setup-android@v3
         if: steps.tdlib.outputs.cache-hit != 'true'
+        with:
+          packages: 'platform-tools'
       - if: steps.tdlib.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq
