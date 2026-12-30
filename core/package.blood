@@ -1,0 +1,8 @@
+Package {
+    name: "scroll"
+    src: "."
+    entry: "scroll"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["feed_*"] }
+}

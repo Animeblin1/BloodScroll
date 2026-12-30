@@ -1,0 +1,39 @@
+namespace scroll;
+
+// Request kinds: suggestions, chronological, global search, filtered local search.
+@export("feed_request")
+pub fn request(recommended: i32, searching: i32, first: i32, explicit: i32, resume: i32) -> i32 {
+    if searching != 0 {
+        if recommended != 0 { 3 } else { 4 }
+    } else if recommended != 0 {
+        if first != 0 && explicit != 0 { 5 } else { 1 }
+    } else if first != 0 && resume != 0 && explicit == 0 { 6 } else { 2 }
+}
+
+// 0 = finished, 1 = continue, 2 = offer a manual retry (avoid looping on repeats).
+@export("feed_next")
+pub fn next_page(kind: i32, received: i32, added: i32, cursor_changed: i32) -> i32 {
+    if kind == 4 || received == 0 { return 0 }
+    if (kind == 2 || kind == 6) && cursor_changed == 0 { return 0 }
+    if added == 0 { 2 } else { 1 }
+}
+
+// Telegram dates collide at second precision. The message id only orders one channel.
+@export("feed_after")
+pub fn after(date: i32, chat: i64, id: i64, old_date: i32, old_chat: i64, old_id: i64) -> i32 {
+    if date != old_date { return if date > old_date { 1 } else { 0 } }
+    if chat != old_chat { return if chat > old_chat { 1 } else { 0 } }
+    if id > old_id { 1 } else { 0 }
+}
+
+// Return the start of a new card (1), an album continuation (2), or skip (0).
+@export("feed_card")
+pub fn card(chat: i64, album: i64, last_chat: i64, last_album: i64, duplicate: i32, hidden: i32) -> i32 {
+    if duplicate != 0 || hidden != 0 { return 0 }
+    if album != 0 && album == last_album && chat == last_chat { 2 } else { 1 }
+}
+
+@export("feed_access")
+pub fn access(available: i32, premium_only: i32, premium: i32) -> i32 {
+    if available == 0 { 0 } else if premium_only != 0 && premium == 0 { 2 } else { 1 }
+}

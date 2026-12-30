@@ -1,0 +1,21 @@
+name: Blood core
+on:
+  workflow_dispatch:
+  push:
+    paths: ['core/**', 'build-core.sh', 'tests/**', '.github/workflows/core.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash build-core.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blood-core
+          path: web/core.js
+          if-no-files-found: error
