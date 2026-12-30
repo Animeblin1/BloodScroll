@@ -127,7 +127,15 @@
     const img=el('img');img.alt=animated?'GIF':'Фото';img.decoding='async';img.tabIndex=0;
     img.setAttribute('role','button');img.setAttribute('aria-label',animated?'Открыть GIF':'Открыть фото');
     if(target.width&&target.height)img.style.aspectRatio=`${target.width}/${target.height}`;
-    img.loadMedia=async()=>{try{img.src=await fileUrl(target.photo);}catch{img.alt='Открыть оригинал';}};
+    img.loadMedia=async()=>{
+      try{img.src=await fileUrl(target.photo);}
+      catch{img.alt=animated?'GIF недоступен':'Фото недоступно';}
+    };
+    img.onerror=()=>{
+      if(!img.src)return;
+      const retry=button('Повторить загрузку',()=>{retry.remove();img.loadMedia();});
+      img.replaceWith(retry);
+    };
     img.onclick=registerMedia(img,card,'photo',big||target.photo,()=>img.currentSrc||img.src,caption);
     img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click();}};
     container.append(img);lazy.observe(img);

@@ -192,6 +192,7 @@
       strip.append(thumb);
     }
   }
+  addEventListener('resize',()=>{if(session)updateStrip();},{passive:true});
   function select(index){
     release();
     session.index=index;item=session.items[index];
@@ -277,7 +278,7 @@
     if(e.altKey||e.metaKey)return;
     wake();
     if(e.key==='Escape'){e.preventDefault();back();return;}
-    if(e.target.matches('input,select')||e.key==='Enter'&&e.target.matches('button'))return;
+    if(e.target.matches('input,select,textarea,[contenteditable]')||e.key==='Enter'&&e.target.matches('button'))return;
     if(e.key===' '&&!video&&e.target.matches('button'))return;
     if(video&&fullscreen&&!e.ctrlKey&&/^[0-9]$/.test(e.key)){
       seekTo(video.duration*Number(e.key)/10,0);e.preventDefault();return;
@@ -296,8 +297,8 @@
       case '0':zoom(0);break;
       case ' ':if(!e.repeat)togglePlayback();break;
       default:
+        if(e.ctrlKey)return;
         if(e.code==='KeyF')setFull(!fullscreen);
-        else if(e.ctrlKey)return;
         else if(e.code==='KeyR')turn(e.shiftKey?-1:1);
         else if(video&&e.code==='KeyK')togglePlayback();
         else if(video&&e.code==='KeyJ')seekTo(video.currentTime,-10);
