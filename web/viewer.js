@@ -13,6 +13,7 @@
   status.setAttribute('role','status');
   const top=el('div','v-top v-chrome'), bottom=el('div','v-bottom v-chrome');
   const details=el('div','v-details'), title=el('strong'), info=el('small');
+  const headAvatar=ui.avatar('BloodScroll',0,36); headAvatar.classList.add('v-avatar');
   const caption=el('div','v-caption'), strip=el('div','v-strip');
   const forward=action('share','Переслать публикацию',()=>{
     const messages=item.card.messages;
@@ -28,7 +29,7 @@
   const full=action('expand','На весь экран (F)',()=>setFull(!fullscreen));
   const dismiss=action('close','Закрыть просмотрщик',close,'v-close');
   details.append(title,info);
-  top.append(details,forward,zoomOut,scaleLabel,zoomIn,rotate,full,dismiss);
+  top.append(headAvatar,details,forward,zoomOut,scaleLabel,zoomIn,rotate,full,dismiss);
   const transport=el('div','v-transport');
   const play=action('play','Воспроизвести',togglePlayback,'v-play');
   const seek=slider('Позиция видео','v-seek',0.01);
@@ -134,7 +135,7 @@
     frame.style.width=width+'px';frame.style.height=height+'px';
     frame.style.transform=`translate(-50%, -50%) translate(${x}px, ${y}px) rotate(${turns*90}deg) scale(${scale})`;
     scaleLabel.textContent=Math.round(scale*100)+'%';
-    zoomIn.disabled=scale>=8;
+    zoomIn.disabled=scale>=Math.max(8,fit);
     zoomOut.disabled=scale<=Math.min(0.125,fit);
     stage.classList.toggle('pan',scale>fit+0.0001);
   }
@@ -200,7 +201,12 @@
     const fresh=()=>session && generation===version;
     const inline=item.node.querySelector('video');
     const when=item.card.node.querySelector('.byline small')?.textContent;
-    title.textContent=item.card.node.querySelector('.name')?.textContent||'BloodScroll';
+    const channelName=item.card.node.querySelector('.name')?.textContent||'BloodScroll';
+    title.textContent=channelName;
+    const chatId=item.card.messages[0]?.chat_id;
+    headAvatar.replaceChildren(ui.el('span','avatar-initials',ui.initials(channelName)));
+    headAvatar.style.backgroundColor=`hsl(${ui.hue(chatId)},54%,55%)`;
+    ui.chat(chatId).then(c=>{if(session&&item.card.messages[0]?.chat_id===chatId)ui.fillAvatar(headAvatar,c.photo);}).catch(()=>{});
     info.textContent=[`${index+1} из ${session.items.length}`,when].filter(Boolean).join(' · ');
     previous.hidden=!index;next.hidden=index===session.items.length-1;
     forward.hidden=!!item.card.messages.some(m=>m.has_protected_content);

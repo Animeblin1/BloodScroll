@@ -41,9 +41,15 @@
 }
 .disc-emoji button:hover, .disc-emoji button[aria-pressed="true"] { background: var(--hover); }
 .disc-emoji button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
-.disc-comment { padding: .85rem 0; border-top: 1px solid var(--line); }
+.disc-comment { padding: .85rem 0; border-top: 1px solid var(--line); display: flex; gap: .6rem; align-items: flex-start; }
+.disc-comment .avatar { flex: none; margin-top: .1rem; }
+.disc-body { flex: 1; min-width: 0; }
+.disc-subhead { display: flex; align-items: center; gap: .7rem; margin: .4rem 0 .8rem; }
+.disc-subhead strong { font-size: 1.05rem; overflow-wrap: anywhere; }
 .disc-header { margin-bottom: .35rem; }
 .disc-header strong { color: var(--accent); }
 .disc-header span { flex-shrink: 0; }
 button.disc-danger { color: var(--danger); }
-button.disc-chat { flex-direction: column; align-items: flex-start; gap: .2rem; text-align: left; }
+button.disc-chat { flex-direction: row; align-items: center; gap: .7rem; text-align: left; }
+button.disc-chat .avatar { flex: none; }
+button.disc-chat small { margin-left: auto; }

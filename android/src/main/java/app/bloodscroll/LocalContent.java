@@ -78,7 +78,7 @@ final class LocalContent extends WebViewClient {
             // getPath() decodes encodeURIComponent exactly once, including %2F.
             if (MEDIA.equals(uri.getEncodedAuthority())) {
                 File file = MediaStream.resolve(media, path.substring(1));
-                String type = mime(file.getName());
+                String type = mediaMime(file);
                 if (!type.startsWith("image/") && !type.startsWith("video/") && !type.startsWith("audio/")) return denied();
                 headers.put("Content-Security-Policy", "default-src 'none'; sandbox");
                 headers.put("Access-Control-Allow-Origin", ORIGIN);
@@ -87,7 +87,17 @@ final class LocalContent extends WebViewClient {
                 for (Map.Entry<String, String> entry : request.getRequestHeaders().entrySet()) {
                     if (entry.getKey().equalsIgnoreCase("Range")) range = entry.getValue();
                 }
-                MediaStream stream = new MediaStream(file, range);
+                MediaStream stream;
+                try {
+                    stream = new MediaStream(file, range);
+                } catch (MediaStream.RangeNotSatisfiable e) {
+                    headers.put("Content-Range", "bytes */" + e.size);
+                    return new WebResourceResponse(type, null, 416, "Range Not Satisfiable", headers, null);
+                } catch (IllegalArgumentException e) {
+                    // RFC 7233: an invalid or multi-range header may be ignored; serve the whole file.
+                    range = null;
+                    stream = new MediaStream(file, null);
+                }
                 headers.put("Content-Length", Long.toString(stream.length));
                 if (range == null) return new WebResourceResponse(type, null, 200, "OK", headers, stream);
                 headers.put("Content-Range", stream.contentRange);
@@ -111,6 +121,23 @@ final class LocalContent extends WebViewClient {
                 String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
                 return type == null ? "application/octet-stream" : type;
         }
+    }
+
+    // TDLib stores downloads by file id, often without an extension, so MimeTypeMap
+    // returns null and images/video fail to load. Sniff the leading bytes instead.
+    private static String mediaMime(File file) {
+        String byExtension = mime(file.getName());
+        if (!"application/octet-stream".equals(byExtension)) return byExtension;
+        byte[] head = new byte[16];
+        int read = 0;
+        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
+            int n;
+            while (read < head.length && (n = in.read(head, read, head.length - read)) > 0) read += n;
+        } catch (IOException ignored) {
+            return byExtension;
+        }
+        String sniffed = MediaMime.sniff(head, read);
+        return sniffed != null ? sniffed : byExtension;
     }
 
     private static WebResourceResponse denied() {

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AssemblyName>MediaTypesTest</AssemblyName>
+    <RootNamespace>BloodScroll</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../windows/MediaTypes.cs" Link="MediaTypes.cs" />
+  </ItemGroup>
+</Project>

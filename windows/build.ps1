@@ -14,15 +14,39 @@ $sha512 = 'A763344761CA22B3F2A1F99C9A0217E4785D0BE82188E53EE42E217B8CAAE6E1D8509
 $archive = "$PSScriptRoot/obj/tdjson.tgz"
 $stage = New-Item -ItemType Directory -Path "$PSScriptRoot/obj/package-$([guid]::NewGuid())"
 try {
-    if (!(Test-Path $archive) -or (Get-FileHash $archive -Algorithm SHA512).Hash -ne $sha512) {
-        Invoke-WebRequest $package -OutFile $archive
-        if ((Get-FileHash $archive -Algorithm SHA512).Hash -ne $sha512) { throw 'TDLib checksum mismatch.' }
+    $customDll = $env:BLOODSCROLL_TDJSON_DLL
+    $useCustom = $customDll -and (Test-Path -LiteralPath $customDll)
+    if ($useCustom) {
+        # CI supplies a freshly built, patched tdjson.dll that exports getAccountThemes.
+        Copy-Item -LiteralPath $customDll -Destination "$stage/tdjson.dll"
+        $customLicense = Join-Path (Split-Path -Parent $customDll) 'TDLIB-LICENSE.txt'
+        if (Test-Path -LiteralPath $customLicense) {
+            Copy-Item -LiteralPath $customLicense -Destination "$stage/prebuilt-tdlib-LICENSE.txt"
+        }
+    } else {
+        # Local default: prebuilt package (no getAccountThemes; the UI feature-detects it).
+        if (!(Test-Path $archive) -or (Get-FileHash $archive -Algorithm SHA512).Hash -ne $sha512) {
+            Invoke-WebRequest $package -OutFile $archive
+            if ((Get-FileHash $archive -Algorithm SHA512).Hash -ne $sha512) { throw 'TDLib checksum mismatch.' }
+        }
+        tar -xf $archive --strip-components 1 -C $stage.FullName package/tdjson.dll
+        if ($LASTEXITCODE) { throw 'TDLib extraction failed.' }
     }
-    tar -xf $archive --strip-components 1 -C $stage.FullName package/tdjson.dll package/LICENSE
-    if ($LASTEXITCODE) { throw 'TDLib extraction failed.' }
-    Rename-Item "$stage/LICENSE" 'prebuilt-tdlib-LICENSE.txt'
+
+    # Keep TDLib attribution: license shipped with the custom DLL, else the prebuilt package one.
+    if (!(Test-Path "$stage/prebuilt-tdlib-LICENSE.txt")) {
+        if (!(Test-Path $archive) -or (Get-FileHash $archive -Algorithm SHA512).Hash -ne $sha512) {
+            Invoke-WebRequest $package -OutFile $archive
+            if ((Get-FileHash $archive -Algorithm SHA512).Hash -ne $sha512) { throw 'TDLib checksum mismatch.' }
+        }
+        tar -xf $archive --strip-components 1 -C $stage.FullName package/LICENSE
+        if ($LASTEXITCODE) { throw 'TDLib license extraction failed.' }
+        Rename-Item "$stage/LICENSE" 'prebuilt-tdlib-LICENSE.txt'
+    }
+
     $dll = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes("$stage/tdjson.dll"))
     if (!$dll.Contains('getNewsfeed' + [char]0)) { throw 'TDLib is missing getNewsfeed.' }
+    if ($useCustom -and !$dll.Contains('getAccountThemes' + [char]0)) { throw 'Custom TDLib is missing getAccountThemes.' }
 
     # Include the app-local x64 CRT when Visual Studio Build Tools are available (CI).
     $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"

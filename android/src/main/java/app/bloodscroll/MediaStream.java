@@ -24,6 +24,12 @@ final class MediaStream extends InputStream {
         return file;
     }
 
+    /** Unsatisfiable single range: answer 416, not a fatal 404. */
+    static final class RangeNotSatisfiable extends IOException {
+        final long size;
+        RangeNotSatisfiable(long size) { this.size = size; }
+    }
+
     MediaStream(File file, String range) throws IOException {
         long size = file.length();
         long start = 0, end = size - 1;
@@ -36,7 +42,7 @@ final class MediaStream extends InputStream {
                 start = Long.parseLong(match.group(1));
                 if (!match.group(2).isEmpty()) end = Math.min(end, Long.parseLong(match.group(2)));
             }
-            if (start > end) throw new IllegalArgumentException();
+            if (start > end) throw new RangeNotSatisfiable(size);
         }
         length = remaining = end - start + 1;
         contentRange = "bytes " + start + "-" + end + "/" + size;

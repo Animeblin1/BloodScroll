@@ -33,10 +33,11 @@ pub fn viewer_fit(width: f64, height: f64, viewport_w: f64, viewport_h: f64, tur
 
 // Keyboard/wheel levels: 1/8, 1/7 ... 1/2, 1, 2 ... 8. Keep the
 // fit-to-window value as a distinct stop even for very large photos.
+// In fill mode fit can exceed 8; it is then the ceiling, not a trap.
 @export("viewer_zoom")
 pub fn viewer_zoom(scale: f64, fit: f64, direction: i32) -> f64 {
     if direction == 0 { return fit }
-    let best = if direction > 0 { 8.0 } else { 0.125 }
+    let best = if direction > 0 { if fit > 8.0 { fit } else { 8.0 } } else { 0.125 }
     for level in 1..9 {
         let value = level.to_f64()
         let small = 1.0 / value
@@ -58,7 +59,7 @@ pub fn viewer_zoom(scale: f64, fit: f64, direction: i32) -> f64 {
 @export("viewer_pinch")
 pub fn viewer_pinch(scale: f64, fit: f64, previous_span: f64, span: f64) -> f64 {
     if previous_span <= 0.0 || span <= 0.0 { return scale }
-    bound(scale * span / previous_span, if fit < 0.125 { fit } else { 0.125 }, 8.0)
+    bound(scale * span / previous_span, if fit < 0.125 { fit } else { 0.125 }, if fit > 8.0 { fit } else { 8.0 })
 }
 
 // Project a point through a zoom or drag and constrain each axis separately.

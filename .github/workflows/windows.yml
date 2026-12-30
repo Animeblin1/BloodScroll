@@ -26,8 +26,65 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  tdlib-windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Cache patched TDLib tdjson
+        id: tdlib
+        uses: actions/cache@v4
+        with:
+          path: tdlib-windows
+          key: tdlib-windows-x64-${{ hashFiles('tdlib-patches/**', '.github/workflows/windows.yml') }}
+      - name: Install gperf
+        if: steps.tdlib.outputs.cache-hit != 'true'
+        run: choco install -y --no-progress gperf
+      - name: Install static OpenSSL and zlib
+        if: steps.tdlib.outputs.cache-hit != 'true'
+        run: vcpkg install openssl:x64-windows-static zlib:x64-windows-static
+      - name: Fetch, patch and build TDLib tdjson
+        if: steps.tdlib.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $td = '61f2c63ee8aa0020f00d1d937b3eefb47a466767'
+          $sha = 'fcd5f5b6662615df385de420097a368845db6fbd50665c18061756dbf948bee1'
+          curl.exe -fsSL --retry 2 "https://codeload.github.com/tdlib/td/tar.gz/$td" -o source.tar.gz
+          if ($LASTEXITCODE) { throw 'TDLib download failed.' }
+          if ((Get-FileHash source.tar.gz -Algorithm SHA256).Hash -ne $sha.ToUpper()) { throw 'TDLib checksum mismatch.' }
+          New-Item -ItemType Directory -Path td | Out-Null
+          tar -xzf source.tar.gz --strip-components=1 -C td
+          if ($LASTEXITCODE) { throw 'TDLib extraction failed.' }
+          python tdlib-patches/apply-account-themes.py td
+          if ($LASTEXITCODE) { throw 'TDLib patch failed.' }
+          if (!(Select-String -Path td/td/generate/scheme/td_api.tl -Pattern '^getAccountThemes ')) {
+            throw 'getAccountThemes is missing from td_api.tl after patching.'
+          }
+          # TD_GENERATE_SOURCE_FILES=ON is generate-only: CMake returns before defining tdjson.
+          # A native Release build regenerates the TL sources automatically (tl_generate_* deps).
+          cmake -S td -B build -DCMAKE_BUILD_TYPE=Release `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static -DTD_ENABLE_PCH=ON
+          if ($LASTEXITCODE) { throw 'TDLib configure failed.' }
+          cmake --build build --target tdjson --config Release -j 4
+          if ($LASTEXITCODE) { throw 'TDLib build failed.' }
+          New-Item -ItemType Directory -Path tdlib-windows | Out-Null
+          Copy-Item build/Release/tdjson.dll tdlib-windows/tdjson.dll
+          Copy-Item td/LICENSE_1_0.txt tdlib-windows/TDLIB-LICENSE.txt
+          $dll = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes('tdlib-windows/tdjson.dll'))
+          if (!$dll.Contains('getAccountThemes' + [char]0)) { throw 'tdjson.dll is missing getAccountThemes.' }
+          if (!$dll.Contains('getNewsfeed' + [char]0)) { throw 'tdjson.dll is missing getNewsfeed.' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tdjson-windows
+          path: tdlib-windows/
+          if-no-files-found: error
+          retention-days: 1
+
   windows:
-    needs: web
+    needs: [web, tdlib-windows]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -37,11 +94,19 @@ jobs:
         with:
           name: windows-web
           path: web
+      - uses: actions/download-artifact@v7
+        with:
+          name: tdjson-windows
+          path: tdjson-windows
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+      - name: Native MIME unit tests
+        run: dotnet run --project tests/native/csharp -c Release
       - name: Package standalone Windows x64 app
         shell: pwsh
+        env:
+          BLOODSCROLL_TDJSON_DLL: ${{ github.workspace }}/tdjson-windows/tdjson.dll
         run: ./windows/build.ps1
       - uses: actions/upload-artifact@v7
         with:

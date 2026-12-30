@@ -8,7 +8,7 @@
   const id=m=>m.chat_id+':'+m.id;
   const full=m=>({'@type':'messageFullId',...ref(m)});
   const visible=new Map(), byId=new Map(), observed=new WeakMap();
-  const fileWaiters=new Map(), downloadTasks=new Map();
+  const fileWaiters=new Map(), downloadTasks=new Map(), fileCancels=new Map();
   let lastAction=performance.now();
   for(const name of ['keydown','scroll','pointerdown']) addEventListener(name,()=>lastAction=performance.now(),{passive:true});
   addEventListener('blood-file',e=>{
@@ -17,7 +17,7 @@
   });
   function filePath(file){return file?.local?.is_downloading_completed&&file.local.path?file.local.path:null;}
   function percent(file){
-    const size=file?.size||0, got=file?.local?.downloaded_size||file?.local?.downloaded_prefix||0;
+    const size=file?.size||0, got=file?.local?.downloaded_size||file?.local?.downloaded_prefix_size||0;
     return size>0?Math.max(0,Math.min(100,Math.round(got*100/size))):null;
   }
   async function ensureLocal(file,onProgress){
@@ -34,9 +34,11 @@
     return new Promise((resolve,reject)=>{
       let waiters=fileWaiters.get(file.id);
       if(!waiters){waiters=new Set();fileWaiters.set(file.id,waiters);}
-      const cleanup=()=>{waiters.delete(done);if(!waiters.size)fileWaiters.delete(file.id);clearInterval(poll);clearTimeout(timeout);};
+      const cleanup=()=>{waiters.delete(done);if(!waiters.size)fileWaiters.delete(file.id);fileCancels.delete(done);clearInterval(poll);clearTimeout(timeout);};
       const done=update=>{const found=filePath(update);if(found){cleanup();resolve(found);}else onProgress?.(update);};
       waiters.add(done);
+      // clear() must be able to stop the poll/timeout, not just drop the Map.
+      fileCancels.set(done,()=>{cleanup();reject(Error('Загрузка отменена'));});
       const poll=setInterval(async()=>{try{const update=await td('getFile',{file_id:file.id});done(update);}catch{/* transient poll */}},1200);
       const timeout=setTimeout(()=>{cleanup();reject(Error('Не удалось загрузить файл'));},180000);
     });
@@ -329,16 +331,15 @@
   }
   function create(messages,recommended,rec){
     const [m]=messages,node=el('article','post'),card={messages,recommended,rec,node};
-    const head=el('div','author'),avatar=el('span','avatar'),byline=el('div','byline'),name=el('div','name','Канал');
+    const head=el('div','author'),avatar=ui.avatar('Канал',m.chat_id),byline=el('div','byline'),name=el('div','name','Канал');
     const when=date.format(new Date(m.date*1000))+(m.edit_date?' · изменено':'');
     byline.append(name,el('small','',when));byline.onclick=safe(()=>discussion.subscription(m));
     head.append(avatar,byline,action('more','Действия',()=>menu(card)));node.append(head);
     chat(m.chat_id).then(c=>{
       if(!node.isConnected)return;
       name.textContent=c.title;
-      const initials=c.title.split(/\s+/).slice(0,2).map(s=>[...s][0]).join('').toUpperCase();
-      avatar.replaceChildren(el('span','avatar-initials',initials));
-      avatar.style.backgroundColor=`hsl(${Math.abs(m.chat_id)%360},54%,55%)`;
+      avatar.replaceChildren(el('span','avatar-initials',ui.initials(c.title)));
+      avatar.style.backgroundColor=`hsl(${ui.hue(m.chat_id)},54%,55%)`;
       if(c.photo?.small||c.photo?.big)loadAvatar(avatar,c.photo);
     }).catch(()=>{});
     renderBody(card);footer(card);observed.set(node,card);observer.observe(node);
@@ -368,9 +369,13 @@
       if(!card.messages.length)remove(card);else{card.translated=null;renderBody(card);footer(card);}
     }
   }
+  function extend(card,m){
+    viewer.invalidate(card);card.messages.push(m);byId.set(id(m),card);renderBody(card);footer(card);
+  }
   function clear(){
     viewer.close();
     for(const node of visible.keys())finishView(node);
+    for(const cancel of [...fileCancels.values()])cancel();
     animations.disconnect();lazy.disconnect();observer.disconnect();byId.clear();fileWaiters.clear();downloadTasks.clear();
   }
   addEventListener('contextmenu',event=>{
@@ -378,5 +383,5 @@
     if(!card||event.target.closest('a,input,textarea,select'))return;
     event.preventDefault();menu(card);
   });
-  window.posts={create,remove,update,deleted,clear,id};
+  window.posts={create,remove,update,deleted,clear,id,loadAvatar,extend};
 })();

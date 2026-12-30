@@ -13,7 +13,7 @@ pub fn request(recommended: i32, searching: i32, first: i32, explicit: i32, resu
 // 0 = finished, 1 = continue, 2 = offer a manual retry (avoid looping on repeats).
 @export("feed_next")
 pub fn next_page(kind: i32, received: i32, added: i32, cursor_changed: i32) -> i32 {
-    if kind == 4 || received == 0 { return 0 }
+    if kind == 3 || kind == 4 || received == 0 { return 0 }
     if (kind == 2 || kind == 6) && cursor_changed == 0 { return 0 }
     if added == 0 { 2 } else { 1 }
 }

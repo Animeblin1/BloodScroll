@@ -45,7 +45,7 @@ async function run(browser, mobile) {
         getChats:{chat_ids:[777]},searchChats:{chat_ids:[777]},
         forwardMessages:{messages:[{id:999,chat_id:777,content:{'@type':'messageText',text:{text:'x'}}}]},
         sendMessage:{id:1000,chat_id:777,content:{'@type':'messageText',text:{text:'x'}}},
-        downloadFile:q.file_id===501?{id:501,size:100,local:{is_downloading_completed:true,path:'/tmp/avatar.png'}}:q.file_id===602?{id:602,size:10485760,local:{is_downloading_completed:true,path:'/tmp/video.mp4'}}:q.file_id===604?{id:604,size:1048576,local:{is_downloading_completed:true,path:'/tmp/animation.mp4'}}:{id:99,size:27,local:{is_downloading_completed:true}},
+        downloadFile:q.file_id===501?{id:501,size:100,local:{is_downloading_completed:true,path:'/tmp/avatar'}}:q.file_id===602?{id:602,size:10485760,local:{is_downloading_completed:true,path:'/tmp/video.mp4'}}:q.file_id===604?{id:604,size:1048576,local:{is_downloading_completed:true,path:'/tmp/animation.mp4'}}:{id:99,size:27,local:{is_downloading_completed:true}},
         getSupergroup:{status:{'@type':'chatMemberStatusLeft'}},toggleChatIsHiddenFromChatLists:{'@type':'chatJoinResultSuccess'},
         getNewsfeed:{messages:q.from_position?[message(34,'Второе сообщение')]:[message(30,'Первое сообщение','9223372036854775807'),message(32,'Подпись альбома','9223372036854775807'),message(34,'Второе сообщение')]},
         searchRecommendedNewsfeed:{items:[{message:message(1,'Итоги поиска')}]},

@@ -150,6 +150,8 @@ internal sealed partial class MainWindow : Form
 
     private async void Stop(object? sender, FormClosingEventArgs e)
     {
+        // Never hold up Windows shutdown/logoff waiting for TDLib.
+        if (e.CloseReason == CloseReason.WindowsShutDown) return;
         e.Cancel = true;
         if (closing) return;
         closing = true;

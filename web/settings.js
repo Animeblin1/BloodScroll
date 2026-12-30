@@ -37,8 +37,9 @@
       if(!box.isConnected||request!==seq)return;
       for(const entry of data.chats){
         const label=el('span','','Канал'), item=el('div','row'); label.style.flex='1';
-        chat(entry.chat_id).then(c=>label.textContent=c.title).catch(()=>{});
-        item.append(label,button('Вернуть',async()=>{
+        const avatar=ui.avatar('Канал',entry.chat_id,36);
+        chat(entry.chat_id).then(c=>{label.textContent=c.title;avatar.replaceChildren(el('span','avatar-initials',ui.initials(c.title)));ui.fillAvatar(avatar,c.photo);}).catch(()=>{});
+        item.append(avatar,label,button('Вернуть',async()=>{
           await td('setNewsfeedChatIsHidden',{chat_id:entry.chat_id,is_hidden:false});
           app.hidden.delete(entry.chat_id); item.remove();toast('Канал возвращён в рекомендации');
         },'pill'));list.append(item);
@@ -120,6 +121,25 @@
       if(!choice.children.length)choice.append(el('p','','В этой теме нет совместимых файлов или палитры.'));
     },'primary'));
   }
+  async function accountThemes(box){
+    // Real clients pull account themes via account.getThemes(format); the server
+    // filters by platform format string. Android gets .attheme, desktop .tdesktop-*.
+    const format=window.Android?'android':'tdesktop';
+    let data;try{data=await td('getAccountThemes',{format});}catch{return;}
+    if(!box.isConnected||!data.themes?.length)return;
+    box.append(el('h4','','Темы аккаунта Telegram'),el('p','',format==='android'?'Мобильные темы вашего аккаунта (.attheme).':'Десктопные темы вашего аккаунта (.tdesktop-theme).'));
+    const accept=format==='android'?/\.attheme$/i:/\.(tdesktop-theme|tdesktop-palette)$/i;
+    for(const theme of data.themes){
+      box.append(button(theme.title||theme.slug||'Тема',async()=>{
+        const doc=theme.document;
+        if(doc?.document?.id&&accept.test(doc.file_name||'')){await themeDocument(doc);appearance();toast('Тема применена');return;}
+        const dark=document.documentElement.style.colorScheme==='dark';
+        const settings=(theme.settings||[]).find(s=>['builtInThemeNight','builtInThemeTinted'].includes(s.base_theme?.['@type'])===dark)||(theme.settings||[])[0];
+        if(!settings)throw Error('В теме нет файла для этой платформы');
+        await applyColors(settings,dark);appearance();toast('Тема применена');
+      },'pill'));
+    }
+  }
   function appearance(){
     const box=sheet('Оформление');
     for(const [code,title] of [['auto','Как в системе'],['light','Дневная'],['dark','Ночная'],['custom','Импортированная']]){
@@ -146,6 +166,7 @@
         },'pill'));
       }
     }
+    accountThemes(box);
   }
   function menu(){
     const box=sheet('Настройки');

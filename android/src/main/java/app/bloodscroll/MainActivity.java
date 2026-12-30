@@ -9,10 +9,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
-import android.view.WindowInsetsController;
-import android.view.WindowManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -41,20 +40,26 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(0xff100c10);
         root.addView(web);
         Window window = getWindow();
-        window.setStatusBarColor(Color.TRANSPARENT);
-        window.setNavigationBarColor(Color.TRANSPARENT);
-        if (Build.VERSION.SDK_INT >= 28) {
-            window.getAttributes().layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-        }
-        if (Build.VERSION.SDK_INT >= 29) {
-            window.setStatusBarContrastEnforced(false);
-            window.setNavigationBarContrastEnforced(false);
-        }
+        // No immersive mode: the status bar stays visible at all times.
+        window.setStatusBarColor(0xff100c10);
+        window.setNavigationBarColor(0xff100c10);
         if (Build.VERSION.SDK_INT >= 30) {
+            // Edge-to-edge disables adjustResize; pad for the IME ourselves.
+            // System bars stay visible; zero their insets after padding so CSS
+            // env(safe-area-*) does not double the spacing.
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                int bottom = Math.max(insets.getInsets(WindowInsets.Type.ime()).bottom, bars.bottom);
+                v.setPadding(bars.left, bars.top, bars.right, bottom);
+                return new WindowInsets.Builder(insets)
+                        .setInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime()
+                                | WindowInsets.Type.displayCutout(), android.graphics.Insets.NONE)
+                        .build();
+            });
             window.setDecorFitsSystemWindows(false);
         }
-        applyImmersive();
+        // API 26-29: the decor fits system windows, adjustResize works natively.
         setContentView(root);
         WebSettings settings = web.getSettings();
         settings.setAllowFileAccess(false);
@@ -97,32 +102,6 @@ public final class MainActivity extends Activity {
         web.loadUrl(LocalContent.INDEX);
     }
 
-    private void applyImmersive() {
-        Window window = getWindow();
-        if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController controller = window.getInsetsController();
-            if (controller != null) {
-                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-                controller.setSystemBarsBehavior(
-                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
-        } else {
-            window.getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_FULLSCREEN
-                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        }
-    }
-
-    @Override
-    public void onWindowFocusChanged(boolean hasFocus) {
-        super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) applyImmersive();
-    }
-
     @Override
     public void onBackPressed() {
         web.evaluateJavascript("window.onBack && window.onBack()", handled -> {
@@ -145,10 +124,25 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        web.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+    }
+
+    @Override
     protected void onDestroy() {
         completePicker(null);
         bridge.close();
         web.removeJavascriptInterface("Android");
+        // WebView.destroy() requires the view to be detached first.
+        ViewGroup parent = (ViewGroup) web.getParent();
+        if (parent != null) parent.removeView(web);
         web.destroy();
         super.onDestroy();
     }

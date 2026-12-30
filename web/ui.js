@@ -111,7 +111,39 @@
     if (!chats.has(id)) chats.set(id,td('getChat',{chat_id:id}).catch(err=>{chats.delete(id); throw err;}));
     return chats.get(id);
   }
-  function reset() { chats.clear(); }
-  window.ui={icon,el,toast,button,action,sheet,close,safe,link,formatted,chat,reset,invalidate:id=>chats.delete(id)};
+  const users=new Map();
+  function user(id) {
+    if (!users.has(id)) {
+      // Bound the session cache: full user objects are heavy.
+      if (users.size>=500) users.delete(users.keys().next().value);
+      users.set(id,td('getUser',{user_id:id}).catch(err=>{users.delete(id); throw err;}));
+    }
+    return users.get(id);
+  }
+  function initials(name) {
+    const words=String(name||'').trim().split(/\s+/).filter(Boolean);
+    // Index code points, not UTF-16 units: names often start with an emoji.
+    const a=[...(words[0]||'')], b=[...(words[1]||'')];
+    return ((a[0]||'')+(b[0]||a[1]||'')).toUpperCase()||'?';
+  }
+  function hue(seed) {
+    let h=0; const s=String(seed);
+    for (let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0;
+    return h%360;
+  }
+  // One avatar renderer for posts, comments, chat pickers and the viewer header.
+  function avatar(name, seed, size=42) {
+    const node=el('span','avatar'); node.style.width=node.style.height=size+'px';
+    node.style.fontSize=Math.round(size*0.4)+'px';
+    node.style.backgroundColor=`hsl(${hue(seed)},54%,55%)`;
+    node.append(el('span','avatar-initials',initials(name)));
+    return node;
+  }
+  function fillAvatar(node, photo) {
+    if (!node || !photo) return;
+    posts.loadAvatar(node, photo);
+  }
+  function reset() { chats.clear(); users.clear(); }
+  window.ui={icon,el,toast,button,action,sheet,close,safe,link,formatted,chat,user,avatar,fillAvatar,initials,hue,reset,invalidate:id=>chats.delete(id)};
   themes.init();
 })();

@@ -44,20 +44,32 @@
     const header = ui.el('div', 'disc-header');
     const sender = m.sender_id;
     const author = ui.el('strong', '', m.is_outgoing ? 'Вы' : m.author_signature || 'Участник');
+    const seed = sender?.chat_id || sender?.user_id || m.id;
+    const avatar = ui.avatar(author.textContent, seed, 32);
     if (!m.is_outgoing && sender) {
       const key = sender.chat_id ? `c${sender.chat_id}` : `u${sender.user_id}`;
       if (!names.has(key)) names.set(key, senderName(sender).catch(() => author.textContent));
-      names.get(key).then(name => { author.textContent = name; });
+      names.get(key).then(name => {
+        if (!item.isConnected) return;
+        author.textContent = name;
+        // A late name response must not wipe an already-loaded photo.
+        if (!avatar.querySelector('img')) avatar.replaceChildren(ui.el('span', 'avatar-initials', ui.initials(name)));
+      });
+      const load = sender.chat_id ? ui.chat(sender.chat_id) : ui.user(sender.user_id);
+      // user has profile_photo:profilePhoto; only chat has photo:chatPhotoInfo.
+      load.then(entity => { if (item.isConnected) ui.fillAvatar(avatar, entity.photo ?? entity.profile_photo); }).catch(() => {});
     }
     const date = m.date ? new Date(m.date * 1000).toLocaleString('ru-RU', {
       day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
     }) : '';
     header.append(author, ui.el('span', '', m.sending_state ? 'Отправляется…' : date));
-    item.append(header);
+    item.append(avatar, ui.el('div', 'disc-body')); 
+    item.lastChild.append(header);
     const content = m.content || {};
     const text = content.text || content.caption;
-    if (text?.text) item.append(ui.formatted(text));
-    else item.append(note(content.sticker?.emoji || content.document?.file_name || mediaNames[content['@type']] || 'Вложение'));
+    const body = item.querySelector('.disc-body');
+    if (text?.text) body.append(ui.formatted(text));
+    else body.append(note(content.sticker?.emoji || content.document?.file_name || mediaNames[content['@type']] || 'Вложение'));
     return item;
   }
 
@@ -375,8 +387,10 @@
         if (search.value.trim() !== query || !sheet.isConnected) return;
         list.replaceChildren();
         for (const chat of chats.filter(Boolean)) {
-          const target = `${chat.title} · ID ${chat.id}`;
           const row = ui.button(chat.title, () => forwardCompose(source, chat), 'row disc-chat');
+          const avatar = ui.avatar(chat.title, chat.id, 36);
+          ui.fillAvatar(avatar, chat.photo);
+          row.prepend(avatar);
           row.append(ui.el('small', '', `ID ${chat.id}`));
           list.append(row);
         }
@@ -412,6 +426,11 @@
       return;
     }
     if (!sheet.isConnected) return;
+    const head = ui.el('div', 'disc-subhead');
+    const avatar = ui.avatar(chat.title, chat.id, 48);
+    ui.fillAvatar(avatar, chat.photo);
+    head.append(avatar, ui.el('strong', '', chat.title));
+    sheet.append(head);
     const membership = group.status['@type'];
     const joined = group.status.is_member ?? ['chatMemberStatusMember', 'chatMemberStatusAdministrator'].includes(membership);
     const hidden = group.is_hidden_from_chat_lists;

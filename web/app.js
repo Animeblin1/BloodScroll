@@ -135,6 +135,9 @@
   }
   function appendPage(p,data){
     let total=0, added=0, group, last;
+    // An album can straddle a page boundary: continue the previous card, don't split it.
+    const tail=p.cards.at(-1);
+    if(tail?.node.isConnected&&BigInt(tail.messages.at(-1)?.media_album_id||0)!==0n){group=tail;last=tail.messages.at(-1);}
     const add=(m,rank)=>{
       if(!m?.content)return;
       total++;last=m;
@@ -142,7 +145,7 @@
       const how=feed.feed_card(BigInt(m.chat_id),BigInt(m.media_album_id||0),BigInt(prev?.chat_id||0),BigInt(prev?.media_album_id||0),p.seen.has(key),p.recommended&&app.hidden.has(m.chat_id));
       if(!how)return;
       p.seen.add(key);added++;
-      if(how===2){group.messages.push(m);return;}
+      if(how===2){if(group.node)posts.extend(group,m);else group.messages.push(m);return;}
       const rec=data.recommendation_id!=null?{'@type':'newsfeedRecommendation',recommendation_id:data.recommendation_id,rank}:null;
       group={messages:[m],rec};groups.push(group);
     };

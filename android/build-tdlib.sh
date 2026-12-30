@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 out="$PWD/tdlib"
+# Absolute repo root and patch path, captured before cd into the mktemp workdir.
+repo="$(cd .. && pwd)"
+patch="$repo/tdlib-patches/apply-account-themes.py"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -23,6 +26,9 @@ td=61f2c63ee8aa0020f00d1d937b3eefb47a466767
 fetch "https://codeload.github.com/tdlib/td/tar.gz/$td" \
     fcd5f5b6662615df385de420097a368845db6fbd50665c18061756dbf948bee1 td
 grep '^getNewsfeed ' td/td/generate/scheme/td_api.tl
+# Add the getAccountThemes method (account.getThemes) to the pinned source tree.
+python3 "$patch" "$work/td"
+grep '^getAccountThemes ' td/td/generate/scheme/td_api.tl
 fetch https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz \
     809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03 ssl
 (

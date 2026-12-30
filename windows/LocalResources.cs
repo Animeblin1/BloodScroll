@@ -39,7 +39,7 @@ internal sealed class LocalResources(CoreWebView2Environment environment, string
                     ".woff" => "font/woff",
                     ".woff2" => "font/woff2",
                     ".ttf" => "font/ttf",
-                    _ => MediaType(path)
+                    _ => MediaTypes.ExtensionType(path)
                 };
                 if (Assets.TryGetValue(path, out var name))
                 {
@@ -63,7 +63,8 @@ internal sealed class LocalResources(CoreWebView2Environment environment, string
                 if (file != null)
                 {
                     var range = request.Headers.Contains("Range") ? request.Headers.GetHeader("Range") : null;
-                    e.Response = Serve(file, MediaType(path), range);
+                    try { e.Response = Serve(file, MediaType(path, file), range); }
+                    catch { file.Dispose(); throw; }
                     return;
                 }
             }
@@ -98,47 +99,48 @@ internal sealed class LocalResources(CoreWebView2Environment environment, string
         var size = file.Length;
         var headers = $"Content-Type: {type}\r\nAccept-Ranges: bytes\r\nAccess-Control-Allow-Origin: {App}\r\n" +
             "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'none'\r\n";
-        if (range == null)
+        RangeItemHeaderValue? part = null;
+        if (range != null && RangeHeaderValue.TryParse(range, out var ranges) && ranges.Unit == "bytes")
+        {
+            // RFC 7233: invalid or multi-range requests may be ignored; serve the whole file.
+            if (ranges.Ranges.Count == 1) part = ranges.Ranges.First();
+        }
+        if (part == null)
             return environment.CreateWebResourceResponse(file, 200, "OK", headers + $"Content-Length: {size}");
 
         // Video playback seeks by byte offset. Serve a bounded chunk, not a whole movie in RAM.
-        if (RangeHeaderValue.TryParse(range, out var ranges) && ranges.Unit == "bytes" && ranges.Ranges.Count == 1)
+        long start = part.From ?? Math.Max(0, size - part.To!.Value);
+        long end = Math.Min(size - 1, part.From == null ? size - 1 : part.To ?? size - 1);
+        if (start <= end)
         {
-            var part = ranges.Ranges.First();
-            long start = part.From ?? Math.Max(0, size - part.To!.Value);
-            long end = Math.Min(size - 1, part.From == null ? size - 1 : part.To ?? size - 1);
-            if (start <= end)
+            const int maxChunk = 2 * 1024 * 1024;
+            int count = (int)Math.Min(end - start + 1, maxChunk);
+            var chunk = new byte[count];
+            using (file)
             {
-                const int maxChunk = 2 * 1024 * 1024;
-                int count = (int)Math.Min(end - start + 1, maxChunk);
-                var chunk = new byte[count];
-                using (file)
-                {
-                    file.Position = start;
-                    file.ReadExactly(chunk);
-                }
-                return environment.CreateWebResourceResponse(new MemoryStream(chunk), 206, "Partial Content",
-                    headers + $"Content-Range: bytes {start}-{start + count - 1}/{size}\r\nContent-Length: {count}");
+                file.Position = start;
+                file.ReadExactly(chunk);
             }
+            return environment.CreateWebResourceResponse(new MemoryStream(chunk), 206, "Partial Content",
+                headers + $"Content-Range: bytes {start}-{start + count - 1}/{size}\r\nContent-Length: {count}");
         }
         file.Dispose();
         return environment.CreateWebResourceResponse(null, 416, "Range Not Satisfiable", headers + $"Content-Range: bytes */{size}");
     }
 
-    private static string MediaType(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    // TDLib stores downloads by file id, often without a usable extension, so the
+    // extension alone yields octet-stream and images/video fail to load. Sniff the
+    // leading bytes (always at offset 0, even for a range request) to recover the type.
+    private static string MediaType(string path, FileStream file)
     {
-        ".jpg" or ".jpeg" => "image/jpeg",
-        ".png" => "image/png",
-        ".webp" => "image/webp",
-        ".avif" => "image/avif",
-        ".gif" => "image/gif",
-        ".mp4" or ".m4v" => "video/mp4",
-        ".mov" => "video/quicktime",
-        ".webm" => "video/webm",
-        ".mp3" => "audio/mpeg",
-        ".ogg" or ".oga" or ".opus" => "audio/ogg",
-        ".m4a" => "audio/mp4",
-        ".wav" => "audio/wav",
-        _ => "application/octet-stream"
-    };
+        var byExtension = MediaTypes.ExtensionType(path);
+        if (byExtension != "application/octet-stream") return byExtension;
+        Span<byte> head = stackalloc byte[16];
+        int read;
+        var position = file.Position;
+        try { file.Position = 0; read = file.ReadAtLeast(head, 16, throwOnEndOfStream: false); }
+        catch (IOException) { return byExtension; }
+        finally { file.Position = position; }
+        return MediaTypes.SniffType(head[..read]) ?? byExtension;
+    }
 }

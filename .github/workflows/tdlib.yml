@@ -15,7 +15,7 @@ jobs:
         id: tdlib
         with:
           path: android/tdlib
-          key: tdlib-android-arm64-${{ hashFiles('android/build-tdlib.sh') }}
+          key: tdlib-android-arm64-${{ hashFiles('android/build-tdlib.sh', 'tdlib-patches/**') }}
       - uses: android-actions/setup-android@v3
         if: steps.tdlib.outputs.cache-hit != 'true'
         with:

@@ -23,6 +23,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '9.5.1'
+      - name: Native MIME and byte-range unit tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/bs-native"
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/bs-native" \
+            android/src/main/java/app/bloodscroll/MediaStream.java \
+            android/src/main/java/app/bloodscroll/MediaMime.java \
+            tests/native/java/MediaTest.java
+          java -cp "$RUNNER_TEMP/bs-native" app.bloodscroll.MediaTest
       - name: Build shared web core
         run: bash build-core.sh
       - uses: android-actions/setup-android@v3
@@ -35,7 +43,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: android/tdlib
-          key: tdlib-android-arm64-${{ hashFiles('android/build-tdlib.sh') }}
+          key: tdlib-android-arm64-${{ hashFiles('android/build-tdlib.sh', 'tdlib-patches/**') }}
       - name: Compile TDLib and OpenSSL for ARM64
         if: steps.tdlib.outputs.cache-hit != 'true'
         timeout-minutes: 100
