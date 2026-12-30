@@ -27,6 +27,9 @@ async function run(browser, mobile) {
       }
       const data={
         getAuthorizationState:{'@type':'authorizationStateWaitTdlibParameters'},
+        getLinkPreview:{title:'Небо',type:{'@type':'linkPreviewTypeTheme',documents:[{file_name:'sky.attheme',document:{id:99,size:27}}]}},
+        downloadFile:{id:99,size:27,local:{is_downloading_completed:true}},readFilePart:{data:btoa('actionBarDefault=#ff0099ff\n')},
+        getWebPageInstantView:{is_full:true,blocks:[{'@type':'pageBlockParagraph',text:{'@type':'richTextBold',text:{'@type':'richTextPlain',text:'Текст статьи'}}}]},
         getMe:{id:123,first_name:'Алексей'},
         getOption:{'@type':'optionValueBoolean',value:q.name==='is_newsfeed_available'},
         getRecommendedNewsfeed:{recommendation_id:'12345',items:!q.refresh&&sent.filter(v=>v['@type']==='getRecommendedNewsfeed').length>1?[]:
@@ -54,12 +57,15 @@ async function run(browser, mobile) {
     await page.getByText('Войти по QR-коду').click();
     await page.evaluate(()=>receiveTD({'@type':'updateAuthorizationState',authorization_state:{'@type':'authorizationStateWaitOtherDeviceConfirmation',link:'tg://login?token=testing'}}));
     await page.locator('#login canvas, #login img, #login .auth-qr svg').first().waitFor();
+    await page.waitForFunction(()=>window.QRCode && document.querySelector('#login canvas')?.height>150);
     await page.evaluate(()=>receiveTD({'@type':'updateAuthorizationState',authorization_state:{'@type':'authorizationStateReady'}}));
     await page.locator('article .name').first().getByText('Наука и космос').waitFor();
     assert.equal(await page.locator('article').count(),6);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
     await shot('feed');
     const click=label=>page.getByRole('button',{name:label,exact:true}).first().click();
+    await page.evaluate(()=>receiveTD({'@type':'updateMessageContent',message_id:1,chat_id:-1000000001,new_content:{'@type':'messageText',text:{text:'Статья',entities:[]},link_preview:{instant_view_version:1,site_name:'Новости',url:'https://example.org/'}}}));
+    await click('Быстрый просмотр'); await page.locator('.article strong').getByText('Текст статьи').waitFor(); await click('Закрыть');
     await click('В Избранное'); await page.waitForFunction(()=>sent.some(q=>q['@type']==='forwardMessages'&&q.chat_id===123));
     await click('Реакции'); await page.getByText('🔥',{exact:true}).click();
     await page.waitForFunction(()=>sent.some(q=>q['@type']==='addMessageReaction'));
@@ -76,6 +82,10 @@ async function run(browser, mobile) {
     await page.waitForFunction(()=>sent.some(q=>q['@type']==='getRecommendedNewsfeed'&&q.refresh));
     await click('Настройки');await click('Оформление');await click('Ночная');await click('Закрыть');
     assert.equal(await page.evaluate(()=>themes.mode()),'dark');
+    await click('Настройки');await click('Оформление');await click('Тема по ссылке');
+    await page.locator('input[type=url]').fill('https://t.me/addtheme/sky');await click('Получить тему');await click('sky.attheme');
+    await page.waitForFunction(()=>themes.mode()==='custom');
+    assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--header')),'#0099ff');await click('Закрыть');
     await click('Настройки');await click('Интересы');await click('Путешествия');await click('Сохранить');
     await page.waitForFunction(()=>sent.some(q=>q['@type']==='setNewsfeedInterestCategories'&&q.category_ids[0]===10));
     await page.evaluate(()=>receiveTD({'@type':'updateAuthorizationState',authorization_state:{'@type':'authorizationStateClosed'}}));

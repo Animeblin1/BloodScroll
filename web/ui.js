@@ -61,7 +61,11 @@
     try {
       const target=new URL(url);
       if (['http:','https:'].includes(target.protocol) && !target.username && !target.password) {
-        const a=el('a','',label); a.href=target.href; a.rel='noopener noreferrer'; return a;
+        const a=el('a','',label); a.href=target.href; a.rel='noopener noreferrer';
+        if(target.hostname==='t.me' && target.pathname.startsWith('/addtheme/')){
+          a.onclick=e=>{e.preventDefault();settingsUI.cloudTheme(target.href);};
+        }
+        return a;
       }
     } catch { /* malformed URL: leave as text */ }
     return el('span','',label);

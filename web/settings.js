@@ -81,6 +81,45 @@
       close();if(app.recommended)app.reload(false);
     },'primary'));
   }
+  async function applyColors(theme,dark){
+    const fill=theme.background?.type?.fill;
+    const hex=n=>'#'+(n&0xffffff).toString(16).padStart(6,'0');
+    const bg=fill?.color??fill?.top_color??fill?.colors?.[0]??(dark?0x0e1621:0xdbe9d4);
+    const palette=`windowBg: ${dark?'#17212b':'#ffffff'};\nhistoryBg: ${hex(bg)};\nwindowActiveTextFg: ${hex(theme.accent_color)};`;
+    await themes.import(new File([palette],'telegram.tdesktop-palette'));
+  }
+  async function themeDocument(doc){
+    const file=doc.document, max=9*1024*1024;
+    if(!file?.id || !/\.(attheme|tdesktop-theme|tdesktop-palette)$/i.test(doc.file_name))throw Error('Файл темы не найден');
+    if(!file.size || file.size>max)throw Error('Неизвестный или слишком большой размер темы');
+    const result=await td('downloadFile',{file_id:file.id,priority:16,offset:0,limit:0,synchronous:true});
+    if(!result.local?.is_downloading_completed || result.size!==file.size)throw Error('Не удалось загрузить тему');
+    const {data}=await td('readFilePart',{file_id:file.id,offset:0,count:file.size});
+    const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+    await themes.import(new File([bytes],doc.file_name));
+  }
+  function cloudTheme(value=''){
+    const box=sheet('Тема по ссылке'), input=el('input');
+    input.type='url'; input.placeholder='https://t.me/addtheme/…'; input.value=value; input.style.width='100%';
+    box.append(el('p','','Вставьте ссылку на тему из Telegram. Ссылка будет запрошена через Telegram API.'),input);
+    box.append(button('Получить тему',async()=>{
+      const match=input.value.trim().match(/^(?:https:\/\/)?t\.me\/addtheme\/([a-z0-9_-]{1,128})\/?$/i);
+      if(!match)throw Error('Нужна ссылка t.me/addtheme/…');
+      const preview=await td('getLinkPreview',{text:{'@type':'formattedText',text:'https://t.me/addtheme/'+match[1],entities:[]},link_preview_options:null});
+      if(!box.isConnected)return;
+      if(preview.type?.['@type']!=='linkPreviewTypeTheme')throw Error('Telegram не вернул тему. Попробуйте импорт файла.');
+      const choice=sheet(preview.title||'Оформление Telegram');
+      for(const doc of preview.type.documents||[]){
+        if(!/\.(attheme|tdesktop-theme|tdesktop-palette)$/i.test(doc.file_name))continue;
+        row(choice,'color',doc.file_name,async()=>{await themeDocument(doc);appearance();toast('Тема применена');});
+      }
+      const colors=preview.type.settings;
+      if(colors)row(choice,'color','Применить цвета',async()=>{
+        await applyColors(colors,['builtInThemeNight','builtInThemeTinted'].includes(colors.base_theme?.['@type']));appearance();
+      });
+      if(!choice.children.length)choice.append(el('p','','В этой теме нет совместимых файлов или палитры.'));
+    },'primary'));
+  }
   function appearance(){
     const box=sheet('Оформление');
     for(const [code,title] of [['auto','Как в системе'],['light','Дневная'],['dark','Ночная'],['custom','Импортированная']]){
@@ -96,17 +135,14 @@
       catch(err){toast('Не удалось импортировать тему: '+err.message);}finally{input.value='';}
     });box.append(input);
     row(box,'folder','Импорт из Telegram',()=>input.click());
+    row(box,'link','Тема по ссылке',()=>cloudTheme());
     box.append(el('p','','Выберите файл .attheme, .tdesktop-theme или .tdesktop-palette. Цвета и фон сохраняются на этом устройстве.'));
     if(app.chatThemes.length){
       box.append(el('h4','','Темы чатов из Telegram'),el('p','','Применить цвета выбранной темы к новостям.'));
       for(const t of app.chatThemes){
         box.append(button(t.name,async()=>{
           const dark=document.documentElement.style.colorScheme==='dark', theme=dark?t.dark_settings:t.light_settings;
-          const fill=theme.background?.type?.fill;
-          const hex=n=>'#'+(n&0xffffff).toString(16).padStart(6,'0');
-          const bg=fill?.color??fill?.top_color??fill?.colors?.[0]??(dark?0x0e1621:0xdbe9d4);
-          const p=`windowBg: ${dark?'#17212b':'#ffffff'};\nhistoryBg: ${hex(bg)};\nwindowActiveTextFg: ${hex(theme.accent_color)};`;
-          await themes.import(new File([p],'telegram.tdesktop-palette'));appearance();
+          await applyColors(theme,dark);appearance();
         },'pill'));
       }
     }
@@ -125,5 +161,5 @@
     }).classList.add('danger');
     box.append(el('p','','BloodScroll 1.0 · Неофициальный клиент Telegram'));
   }
-  window.settingsUI={menu,interests};
+  window.settingsUI={menu,interests,cloudTheme,themeDocument};
 })();

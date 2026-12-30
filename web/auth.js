@@ -135,7 +135,6 @@
     const link = el('a', 'my.telegram.org/apps');
     link.href = 'https://my.telegram.org/apps';
     link.rel = 'noopener noreferrer';
-    link.target = '_blank';
     page.fields.append(link);
     const id = page.field('api_id', 'API ID', { inputMode: 'numeric', maxLength: 10 });
     const hash = page.field('api_hash', 'API Hash', { type: 'password', maxLength: 64 });

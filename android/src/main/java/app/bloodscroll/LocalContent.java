@@ -105,6 +105,7 @@ final class LocalContent extends WebViewClient {
             case "html": return "text/html";
             case "js": case "mjs": return "text/javascript";
             case "css": return "text/css";
+            case "svg": return "image/svg+xml";
             case "wasm": return "application/wasm";
             default:
                 String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);

@@ -1,8 +1,6 @@
 name: TDLib Android
 on:
   workflow_dispatch:
-  push:
-    paths: ['android/build-tdlib.sh', '.github/workflows/tdlib.yml']
 permissions:
   contents: read
 jobs:

@@ -45,6 +45,17 @@ nav button[aria-pressed=true]::after { content:''; position:absolute; height:3px
 .spoiler * { visibility:hidden; }
 .preview { display:block; font-size:14px; border-left:3px solid; background:color-mix(in srgb,var(--accent) 10%,transparent); padding:8px 12px; margin-top:8px; border-radius:5px; }
 .preview div { color:var(--text); }
+.article { line-height:1.55; overflow-wrap:anywhere; }
+.article p { color:inherit; font-size:inherit; white-space:pre-wrap; margin:9px 0; }
+.article h2,.article h3,.article h4 { margin:12px 0 6px; color:inherit; }
+.article pre { overflow:auto; background:var(--hover); padding:8px; }
+.article-item { display:flex; gap:9px; align-items:baseline; }
+.article blockquote { margin:8px 0; padding:6px 12px; border-left:3px solid var(--accent); background:var(--hover); }
+.article-table { overflow:auto; }
+.article table { border-collapse:collapse; }
+.article td, .article th { border:1px solid var(--line); padding:6px; }
+dialog.reader { width:min(660px,100%); }
+dialog.reader .sheet { padding:0 20px 20px; }
 .gallery { display:grid; gap:3px; grid-template-columns:repeat(2,minmax(0,1fr)); margin:0 0 10px; border-radius:11px; overflow:hidden; }
 .gallery:empty, .reactions:empty { display:none; }
 .gallery>:only-child, .gallery>:nth-child(odd):last-child { grid-column:span 2; }

@@ -68,7 +68,7 @@
     const img=el('img'); img.alt=title; img.decoding='async';
     img.loadMedia=async()=>{
       try { img.src=await fileUrl(file); }
-      catch { if(!big) return; img.replaceWith(button('Загрузить фото',()=>photo(container,file,title,big,card))); return; }
+      catch { if(!big) return; const retry=button('Загрузить фото',()=>{retry.replaceWith(img);return img.loadMedia();});img.replaceWith(retry);return; }
       img.onerror=()=>{ if(big)img.alt='Фото недоступно'; else img.remove(); };
       if(!big)container.replaceChildren(img);
     };
@@ -108,7 +108,9 @@
       },'',name+size);
       gallery.append(play); return;
     }
-    if(c.document || (!c.text && !c.caption && !c.poll))gallery.append(button(c.document?.file_name||'Открыть вложение в Telegram',()=>original(card)));
+    if(c.document && /\.(attheme|tdesktop-theme|tdesktop-palette)$/i.test(c.document.file_name)){
+      gallery.append(button('Применить тему '+c.document.file_name,async()=>{await settingsUI.themeDocument(c.document);toast('Тема применена');}));
+    } else if(c.document || (!c.text && !c.caption && !c.poll && !c.message?.blocks))gallery.append(button(c.document?.file_name||'Открыть вложение в Telegram',()=>original(card)));
   }
   function poll(m){
     const p=m.content.poll, node=el('div'), selected=new Set(); node.append(formatted(p.question));
@@ -126,6 +128,19 @@
     }
     if(!p.is_closed)node.append(save); return node;
   }
+  function article(card,doc){
+    return articleView(doc,(content,gallery)=>media(card,{content},gallery),()=>original(card));
+  }
+  async function instant(card,preview){
+    const box=sheet(preview.site_name||'Быстрый просмотр'); box.parentElement.classList.add('reader');
+    const status=el('p','','Загрузка…');box.append(status);
+    const source=link(preview.url,'Открыть источник');source.className='row active';box.append(source);
+    try{
+      const doc=await td('getWebPageInstantView',{url:preview.url,only_local:false});
+      if(!box.isConnected)return;
+      status.replaceWith(article(card,doc));event(card,'OpenInstantView');
+    }catch{status.textContent='Быстрый просмотр недоступен.';}
+  }
   function renderBody(card){
     const body=el('div','postBody'), gallery=el('div','gallery'); body.append(gallery);
     card.messages.forEach((m,i)=>{
@@ -133,8 +148,10 @@
       const value=card.translated?.[i]?.text ? card.translated[i] : c.text||c.caption||c.description;
       if(value?.text)body.append(formatted(value));
       if(c.poll)body.append(poll(m));
+      if(c.message?.blocks)body.append(article(card,c.message));
       const preview=c.link_preview;
       if(preview){const a=link(preview.url,preview.site_name||preview.display_url); a.className='preview'; a.append(el('div','',preview.title)); body.append(a);}
+      if(preview?.instant_view_version)body.append(button('Быстрый просмотр',()=>instant(card,preview),'row active'));
     });
     if(card.translated)body.append(button('Показать оригинал',()=>{ card.translated=null; renderBody(card); },'pill'));
     body.addEventListener('click',e=>{ if(e.target.closest('a'))event(card,'OpenLink',{is_in_app:false}); });
@@ -169,7 +186,7 @@
     const [m]=card.messages, box=sheet('Публикация');
     const row=(name,label,fn)=>box.append(action(name,label,()=>{close();return fn();},'row',label));
     row('add','Управление подпиской',()=>discussion.subscription(m));
-    row('language','Перевести',()=>translate(card));
+    if(card.messages.some(msg=>msg.content.text?.text || msg.content.caption?.text))row('language','Перевести',()=>translate(card));
     row('link','Копировать ссылку',async()=>{ await discussion.copy(m); event(card,'CopyMessageLink'); });
     row('share','Открыть оригинал',()=>original(card));
     if(card.recommended){
@@ -201,7 +218,23 @@
     const node=el('article','post'); node.append(el('small','','Реклама'),el('h4','',ad.title),formatted(ad.content.text||ad.content.caption));
     const a=link(ad.sponsor.url,ad.button_text); a.className='row active';
     a.onclick=()=>td('clickNewsfeedSponsoredMessage',{message_id:ad.message_id,is_media_click:false,from_fullscreen:false}).catch(()=>{});
-    node.append(a); observed.set(node,{ad,node}); observer.observe(node); return node;
+    node.append(a);
+    if(ad.can_be_reported){
+      const report=async(option_id='')=>{
+        const result=await td('reportNewsfeedSponsoredMessage',{message_id:ad.message_id,option_id});
+        if(result.options){
+          const box=sheet(result.title);
+          for(const choice of result.options)box.append(button(choice.text,()=>report(choice.id),'row'));
+        }else{
+          close();
+          if(result['@type']==='reportSponsoredResultPremiumRequired')toast('Нужен Telegram Premium');
+          else if(result['@type']==='reportSponsoredResultFailed')toast('Не удалось отправить жалобу');
+          else{node.remove();toast('Готово');}
+        }
+      };
+      node.append(button('Пожаловаться',()=>report(),'row'));
+    }
+    observed.set(node,{ad,node}); observer.observe(node); return node;
   }
   function remove(card){
     const {node,messages}=card;

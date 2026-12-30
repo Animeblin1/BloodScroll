@@ -2,7 +2,7 @@ name: Blood core
 on:
   workflow_dispatch:
   push:
-    paths: ['core/**', 'build-core.sh', 'tests/**', '.github/workflows/core.yml']
+    paths: ['core/**', 'build-core.sh', 'web/**', 'tests/**', '.github/workflows/core.yml']
 permissions:
   contents: read
 jobs:
@@ -14,6 +14,10 @@ jobs:
         with:
           persist-credentials: false
       - run: bash build-core.sh
+      - name: Test both bridge contracts in Chrome with simulated TDLib responses
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fixture" --ignore-scripts --no-audit --no-fund playwright-core@1.58.2
+          NODE_PATH="$RUNNER_TEMP/fixture/node_modules" node tests/browser.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: blood-core
