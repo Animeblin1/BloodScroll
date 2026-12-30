@@ -3,6 +3,17 @@
   const {el,button,safe,icon,toast}=ui;
   const $=id=>document.getElementById(id);
   const stream=$('stream'),end=$('end'),input=$('search').querySelector('input');
+  if(window.chrome?.webview&&!window.Android){
+    document.body.classList.add('windows');
+    const command=action=>{try{chrome.webview.postMessage(JSON.stringify({'@type':'windowCommand',action}));}catch{/* browser preview */}};
+    $('win-min').onclick=()=>command('minimize');
+    $('win-max').onclick=()=>command('maximize');
+    $('win-close').onclick=()=>command('close');
+    $('titlebar').addEventListener('pointerdown',e=>{
+      if(e.button!==0||e.target.closest('button'))return;
+      command('drag');
+    });
+  }
   const pending=new Map();let seq=0, clientEpoch=0, authorized=false, page, lastRead=null, readTimer;
   const app=window.app={options:{},folders:[],chatThemes:[],hidden:new Set(),recommended:true,me:null,
     resume:localStorage.getItem('bloodscroll.resume')==='true',markRead,hide,toggleLayout,reload};
@@ -53,6 +64,7 @@
       case 'updateMessageInteractionInfo':case 'updateMessageContent':posts.update(u);break;
       case 'updateDeleteMessages':if(!u.from_cache)posts.deleted(u);break;
       case 'updateMessageSendFailed':toast('Не удалось отправить сообщение: '+u.error.message);break;
+      case 'updateFile':dispatchEvent(new CustomEvent('blood-file',{detail:u.file}));break;
       case 'updateConnectionState':$('connection').textContent=({connectionStateReady:'BloodScroll',connectionStateConnecting:'Подключение…',connectionStateUpdating:'Обновление…',connectionStateWaitingForNetwork:'Ожидание сети…'})[u.state['@type']]||'Подключение…'; break;
     }
   };
@@ -84,19 +96,6 @@
     })};
     return td('getNewsfeed',{from_position:p.cursor,from_read_position:kind===6,offset:0,limit:30});
   }
-  function insertSponsored(p){
-    if(!p.ads?.messages.length||p.cards.length<p.nextAd)return;
-    if(p.lastAd && stream.getBoundingClientRect().bottom-p.lastAd.getBoundingClientRect().bottom<2*innerHeight)return;
-    const ad=posts.sponsored(p.ads.messages.shift()); stream.append(ad);p.lastAd=ad;p.nextAd=p.cards.length+p.ads.messages_between;
-    if(!p.ads.messages.length)loadAds(p);
-  }
-  function loadAds(p){
-    td('getNewsfeedSponsoredMessages',{for_recommendations:p.recommended}).then(ads=>{
-      if(page!==p)return;
-      p.ads=ads;if(!p.lastAd)p.nextAd=ads.messages_before_first;
-      if(p.done&&p.cards.length&&!p.lastAd){p.nextAd=0;insertSponsored(p);}
-    }).catch(()=>{});
-  }
   function appendPage(p,data){
     let total=0, added=0, group, last;
     const add=(m,rank)=>{
@@ -120,7 +119,6 @@
     } else for(const m of data.messages||[])add(m,0);
     for(const group of groups){
       if(!group){stream.append(button('Выбрать интересы',settingsUI.interests,'post row active'));continue;}
-      insertSponsored(p);
       const card=posts.create(group.messages,p.recommended,group.rec);p.cards.push(card);stream.append(card.node);
     }
     const moved=last && (!p.cursor||p.cursor.chat_id!==last.chat_id||p.cursor.message_id!==last.id);
@@ -140,7 +138,6 @@
       p.started=true;
       const state=feed.feed_next(kind,total,added,moved);
       p.done=state===0;p.paused=state===2;
-      if(p.done&&p.cards.length&&!p.lastAd){p.nextAd=0;insertSponsored(p);}
       end.replaceChildren();
       if(!p.done)end.append(button('Загрузить ещё',()=>more(true)));
       else if(!p.cards.length)end.append(el('span','',p.query?'Ничего не найдено':p.recommended?'Нет рекомендаций':'Публикаций пока нет'));
@@ -157,7 +154,6 @@
     posts.clear(); stream.replaceChildren(); scrollTo(0,0);
     page={query,recommended:app.recommended,seen:new Set(),cursor:null,explicit,started:false,cards:[],searchPool:query?searchPool:[]};
     $('recommended').setAttribute('aria-pressed',String(app.recommended));$('added').setAttribute('aria-pressed',String(!app.recommended));
-    if(!query)loadAds(page);
     return more();
   }
   function showSearch(open){

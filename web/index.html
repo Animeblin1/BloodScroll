@@ -12,6 +12,18 @@
   <script src="core.js"></script>
 </head>
 <body>
+  <div id="wall"></div>
+  <div id="titlebar">
+    <div class="titlebar-drag">
+      <svg class="titlebar-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C9 7 3 10 3 15a9 9 0 0 0 18 0c0-5-6-8-9-14Z" fill="currentColor"/><path d="M7 15l11-5-2 9-4-3-2 2-1-3Z" fill="var(--header)"/></svg>
+      <span>BloodScroll</span>
+    </div>
+    <div class="window-controls">
+      <button id="win-min" aria-label="Свернуть"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 6h10" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button id="win-max" aria-label="Развернуть"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button id="win-close" aria-label="Закрыть"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    </div>
+  </div>
   <section id="login"><p class="empty">Запуск BloodScroll…</p></section>
   <main id="news" hidden>
     <header>
@@ -28,7 +40,6 @@
         <button id="added">Добавленные</button>
       </nav>
     </header>
-    <div id="wall"></div>
     <section id="stream" aria-label="Публикации"></section>
     <div id="end" role="status"></div>
     <button id="up" hidden aria-label="К началу"></button>

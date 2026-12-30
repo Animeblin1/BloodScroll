@@ -79,10 +79,11 @@ internal sealed class LocalResources(CoreWebView2Environment environment, string
     internal static FileStream? OpenMedia(string directory, string path)
     {
         var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
-        if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase) || path.AsSpan(root.Length).Contains(':') ||
-            !Path.GetFullPath(path).Equals(path, StringComparison.OrdinalIgnoreCase)) return null;
+        var normalized = Path.GetFullPath(path);
+        if (!normalized.StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
+            normalized.AsSpan(root.Length).Contains(':')) return null;
 
-        var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var file = File.Open(normalized, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         // Validate the opened handle too: junctions and symlinks can defeat string-only checks.
         var resolved = new StringBuilder(32768);
         var length = GetFinalPathNameByHandle(file.SafeFileHandle, resolved, (uint)resolved.Capacity, 0);

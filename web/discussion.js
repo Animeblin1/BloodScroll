@@ -153,7 +153,12 @@
         const sent = await td('sendMessage', {
           chat_id,
           topic_id: { '@type': 'messageTopicThread', message_thread_id },
-          reply_to: { '@type': 'inputMessageReplyToMessage', message_id: message_thread_id },
+          reply_to: {
+            '@type': 'inputMessageReplyToMessage', message_id: message_thread_id,
+            quote: null, checklist_task_id: 0, poll_option_id: ''
+          },
+          options: null,
+          reply_markup: null,
           input_message_content: {
             '@type': 'inputMessageText', text: { '@type': 'formattedText', text, entities: [] }, clear_draft: false
           }
@@ -275,7 +280,9 @@
   }
 
   async function sendTo(source, chat_id) {
-    const result = await td('forwardMessages', { ...source, chat_id, send_copy: false, remove_caption: false });
+    const result = await td('forwardMessages', {
+      ...source, chat_id, topic_id: null, options: null, send_copy: false, remove_caption: false
+    });
     const sent = result.messages.filter(m => !failed(m));
     if (sent.length !== source.message_ids.length) return `Переслано: ${sent.length} из ${source.message_ids.length}`;
     return sent.some(m => m.sending_state) ? 'Пересылка начата' : 'Переслано';
@@ -286,6 +293,66 @@
     const me = await td('getMe');
     const target = await td('createPrivateChat', { user_id: me.id, force: false });
     ui.toast(await sendTo(source, target.id));
+  }
+
+  function forwardCompose(source, chat) {
+    const sheet = ui.sheet('Переслать в чат');
+    sheet.append(note(`Получатель: ${chat.title} · ID ${chat.id}`));
+    const input = ui.el('textarea', 'disc-input');
+    input.rows = 3;
+    input.placeholder = 'Добавить сообщение к пересылке (необязательно)';
+    input.setAttribute('aria-label', input.placeholder);
+    const actions = ui.el('div', 'disc-actions');
+    const cancel = ui.button('Отмена', () => ui.close());
+    const submit = ui.button('Переслать', async () => {
+      if (submit.disabled || !sheet.isConnected) return;
+      submit.disabled = cancel.disabled = input.disabled = true;
+      const text = input.value.trim();
+      let forwarded = false;
+      try {
+        const result = await td('forwardMessages', {
+          chat_id: chat.id,
+          topic_id: null,
+          from_chat_id: source.from_chat_id,
+          message_ids: source.message_ids,
+          options: null,
+          send_copy: false,
+          remove_caption: false
+        });
+        const sent = (result.messages || []).filter(m => !failed(m));
+        if (!sent.length) throw new Error('Telegram не подтвердил пересылку.');
+        forwarded = true;
+        if (text) {
+          const reply = sent[0];
+          const comment = await td('sendMessage', {
+            chat_id: chat.id,
+            topic_id: null,
+            reply_to: {
+              '@type': 'inputMessageReplyToMessage', message_id: reply.id,
+              quote: null, checklist_task_id: 0, poll_option_id: ''
+            },
+            options: null,
+            reply_markup: null,
+            input_message_content: {
+              '@type': 'inputMessageText',
+              text: { '@type': 'formattedText', text, entities: [] },
+              clear_draft: false
+            }
+          });
+          if (failed(comment)) throw new Error(comment?.sending_state?.error?.message || 'Ошибка Telegram');
+        }
+        finish(sheet, text ? 'Переслано с сообщением' : 'Переслано');
+      } catch (error) {
+        ui.toast(forwarded
+          ? `Пост переслан, но сообщение не отправлено. ${error.message}`
+          : `Не удалось переслать. ${error.message}`);
+      } finally {
+        submit.disabled = cancel.disabled = input.disabled = false;
+      }
+    }, 'primary');
+    actions.append(cancel, submit);
+    sheet.append(input, actions);
+    input.focus();
   }
 
   async function forward(messages) {
@@ -309,8 +376,7 @@
         list.replaceChildren();
         for (const chat of chats.filter(Boolean)) {
           const target = `${chat.title} · ID ${chat.id}`;
-          const row = ui.button(chat.title, () => confirmAction('Переслать сообщения?',
-            `Получатель: ${target}\nСообщений: ${source.message_ids.length}`, 'Переслать', () => sendTo(source, chat.id)), 'row disc-chat');
+          const row = ui.button(chat.title, () => forwardCompose(source, chat), 'row disc-chat');
           row.append(ui.el('small', '', `ID ${chat.id}`));
           list.append(row);
         }
