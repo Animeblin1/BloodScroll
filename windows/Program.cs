@@ -128,7 +128,8 @@ internal sealed class MainWindow : Form
             var web = view.CoreWebView2;
             web.Settings.AreHostObjectsAllowed = false;
             web.Settings.AreDevToolsEnabled = false;
-            web.Settings.AreDefaultContextMenusEnabled = false;
+            // Keep native copy/paste for inputs and links; posts provide their own menu.
+            web.Settings.AreDefaultContextMenusEnabled = true;
             web.Settings.AreBrowserAcceleratorKeysEnabled = false;
             web.Settings.IsPasswordAutosaveEnabled = false;
             web.Settings.IsGeneralAutofillEnabled = false;

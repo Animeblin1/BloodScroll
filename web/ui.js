@@ -15,7 +15,8 @@
     link:'M8 11l-3 3a4 4 0 1 0 5 6l4-4M16 13l4-4a4 4 0 1 0-6-5l-4 4M9 15l6-6',
     color:'M12 2A10 10 0 0 0 12 22c5 0-3-6 4-6 10 0 6-14-4-14ZM7 10h.2M12 7h.2M17 10h.2',
     language:'M2 5h13M8 2v3M5 9q2 6 7 8M12 5Q10 15 2 18M13 21l5-12 5 12M15 17h6',
-    exit:'M10 4H4v16h6M10 12h12m-5-5 5 5-5 5', play:'M7 4l13 8-13 8Z'
+    exit:'M10 4H4v16h6M10 12h12m-5-5 5 5-5 5', play:'M7 4l13 8-13 8Z',
+    copy:'M8 8h11v12H8zM5 16H3V4h12v2'
   };
   function icon(name) {
     const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg'), path=document.createElementNS(ns,'path');

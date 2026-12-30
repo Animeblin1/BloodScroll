@@ -85,6 +85,8 @@ async function run(browser, mobile) {
     await page.evaluate(()=>receiveTD({'@type':'updateMessageContent',message_id:1,chat_id:-1000000001,new_content:{'@type':'messageText',text:{text:'Статья',entities:[]},link_preview:{instant_view_version:1,site_name:'Новости',url:'https://example.org/'}}}));
     await click('Быстрый просмотр'); await page.locator('.article strong').getByText('Текст статьи').waitFor(); await click('Закрыть');
     await click('В Избранное'); await page.waitForFunction(()=>sent.some(q=>q['@type']==='forwardMessages'&&q.chat_id===123));
+    await page.locator('article').first().click({button:'right'});
+    await page.locator('#modal').getByRole('button',{name:'Копировать текст',exact:true}).waitFor();await click('Закрыть');
     await click('Переслать');await page.locator('#modal').getByRole('button',{name:/Личный чат/}).click();
     await page.locator('#modal textarea').fill('Комментарий к пересылке');await page.locator('#modal').getByRole('button',{name:'Переслать',exact:true}).click();
     await page.waitForFunction(()=>sent.some(q=>q['@type']==='sendMessage'&&q.reply_to?.message_id===999&&q.chat_id===777));

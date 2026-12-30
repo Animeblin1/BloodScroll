@@ -282,6 +282,11 @@
     const row=(name,label,fn)=>box.append(action(name,label,()=>{close();return fn();},'row',label));
     row('add','Управление подпиской',()=>discussion.subscription(m));
     if(card.messages.some(msg=>msg.content.text?.text||msg.content.caption?.text))row('language','Перевести',()=>translate(card));
+    const plainText=card.messages.map(msg=>msg.content.text?.text||msg.content.caption?.text).filter(Boolean).join('\n\n');
+    if(plainText)row('copy','Копировать текст',async()=>{
+      try{await navigator.clipboard.writeText(plainText);toast('Текст скопирован');}
+      catch{const box=sheet('Скопируйте текст'),field=el('textarea');field.rows=6;field.value=plainText;box.append(field);field.select();}
+    });
     row('link','Копировать ссылку',async()=>{await discussion.copy(m);event(card,'CopyMessageLink');});
     row('share','Открыть оригинал',()=>original(card));
     if(card.recommended){
@@ -333,5 +338,10 @@
     for(const node of visible.keys())finishView(node);
     lazy.disconnect();observer.disconnect();byId.clear();fileWaiters.clear();downloadTasks.clear();
   }
+  addEventListener('contextmenu',event=>{
+    const node=event.target.closest?.('.post'),card=node&&observed.get(node);
+    if(!card||event.target.closest('a,input,textarea,select'))return;
+    event.preventDefault();menu(card);
+  });
   window.posts={create,remove,update,deleted,clear,id};
 })();
