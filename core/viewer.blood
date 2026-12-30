@@ -1,0 +1,101 @@
+namespace scroll;
+
+// Pure viewer transitions. Dimensions are CSS pixels, time is in seconds,
+// scale is relative to the original (not relative to the window).
+priv fn bound(value: f64, low: f64, high: f64) -> f64 {
+    if value < low { low } else if value > high { high } else { value }
+}
+
+@export("viewer_index")
+pub fn viewer_index(current: i32, direction: i32, count: i32) -> i32 {
+    if count <= 0 { return -1 }
+    if current < 0 { return 0 }
+    if current >= count { return count - 1 }
+    if direction < 0 && current > 0 { return current - 1 }
+    if direction > 0 && current < count - 1 { return current + 1 }
+    current
+}
+
+@export("viewer_turn")
+pub fn viewer_turn(turns: i32, direction: i32) -> i32 {
+    if direction < 0 { (turns + 3) % 4 } else { (turns + 1) % 4 }
+}
+
+@export("viewer_fit")
+pub fn viewer_fit(width: f64, height: f64, viewport_w: f64, viewport_h: f64, turns: i32, fill: i32) -> f64 {
+    if width <= 0.0 || height <= 0.0 || viewport_w <= 0.0 || viewport_h <= 0.0 { return 1.0 }
+    let sideways = turns % 2 != 0
+    let horizontal = viewport_w / (if sideways { height } else { width })
+    let vertical = viewport_h / (if sideways { width } else { height })
+    let ratio = if horizontal < vertical { horizontal } else { vertical }
+    if fill == 0 && ratio > 1.0 { 1.0 } else { ratio }
+}
+
+// Keyboard/wheel levels: 1/8, 1/7 ... 1/2, 1, 2 ... 8. Keep the
+// fit-to-window value as a distinct stop even for very large photos.
+@export("viewer_zoom")
+pub fn viewer_zoom(scale: f64, fit: f64, direction: i32) -> f64 {
+    if direction == 0 { return fit }
+    let best = if direction > 0 { 8.0 } else { 0.125 }
+    for level in 1..9 {
+        let value = level.to_f64()
+        let small = 1.0 / value
+        if direction > 0 {
+            if small > scale + 0.000001 && small < best { best = small }
+            if value > scale + 0.000001 && value < best { best = value }
+        } else {
+            if small < scale - 0.000001 && small > best { best = small }
+            if value < scale - 0.000001 && value > best { best = value }
+        }
+    }
+    if direction > 0 && fit > scale && fit < best { return fit }
+    if direction < 0 && fit < scale && fit > best { return fit }
+    if direction < 0 && scale <= 0.125 && fit < scale { return fit }
+    if direction < 0 && best > scale { return scale }
+    best
+}
+
+@export("viewer_pinch")
+pub fn viewer_pinch(scale: f64, fit: f64, previous_span: f64, span: f64) -> f64 {
+    if previous_span <= 0.0 || span <= 0.0 { return scale }
+    bound(scale * span / previous_span, if fit < 0.125 { fit } else { 0.125 }, 8.0)
+}
+
+// Project a point through a zoom or drag and constrain each axis separately.
+// When the content is smaller than the viewport it always stays centered.
+@export("viewer_pan")
+pub fn viewer_pan(offset: f64, anchor: f64, delta: f64, old_scale: f64, new_scale: f64, size: f64, viewport: f64) -> f64 {
+    let edge = (size * new_scale - viewport) / 2.0
+    if edge <= 0.0 || old_scale <= 0.0 { return 0.0 }
+    let projected = anchor + (offset - anchor) * new_scale / old_scale + delta
+    bound(projected, -edge, edge)
+}
+
+// Horizontal swipe: previous/next. Vertical swipe: dismiss. Never navigate
+// while a magnified image is being moved, or after a two-finger gesture.
+@export("viewer_swipe")
+pub fn viewer_swipe(dx: f64, dy: f64, width: f64, zoomed: i32) -> i32 {
+    if zoomed != 0 { return 0 }
+    let x = if dx < 0.0 { -dx } else { dx }
+    let y = if dy < 0.0 { -dy } else { dy }
+    if y > 96.0 && y > x * 1.5 { return 2 }
+    if x < bound(width / 7.0, 40.0, 88.0) || x < y * 1.25 { return 0 }
+    if dx < 0.0 { 1 } else { -1 }
+}
+
+@export("viewer_seek")
+pub fn viewer_seek(position: f64, duration: f64, delta: f64) -> f64 {
+    if duration <= 0.0 { return 0.0 }
+    bound(position + delta, 0.0, duration)
+}
+
+@export("viewer_volume")
+pub fn viewer_volume(volume: f64, delta: f64) -> f64 {
+    bound(volume + delta, 0.0, 1.0)
+}
+
+// Only hide controls during uninterrupted playback, never while dragging.
+@export("viewer_hide_controls")
+pub fn viewer_hide_controls(idle_ms: f64, playing: i32, engaged: i32) -> i32 {
+    if playing != 0 && engaged == 0 && idle_ms >= 2500.0 { 1 } else { 0 }
+}

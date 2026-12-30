@@ -18,6 +18,7 @@ export BLOOD_JOBS=2
 (
   cd core
   "$compiler" check feed.blood
+  "$compiler" check viewer.blood
   "$compiler" build scroll --emit cdylib --target wasm32-unknown-unknown -o feed.wasm
 )
 node core/pack.cjs

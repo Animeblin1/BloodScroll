@@ -4,5 +4,5 @@ Package {
     entry: "scroll"
     caps: []
     test_caps: []
-    ffi: Ffi { symbols: ["feed_*"] }
+    ffi: Ffi { symbols: ["feed_*", "viewer_*"] }
 }
