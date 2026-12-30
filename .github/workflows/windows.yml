@@ -1,0 +1,50 @@
+name: Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build shared web assets
+        run: |
+          bash build-core.sh
+          test -s web/index.html && test -s web/core.js
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-web
+          path: web/
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    needs: web
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows-web
+          path: web
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Package standalone Windows x64 app
+        shell: pwsh
+        run: ./windows/build.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          path: windows/bin/BloodScroll-windows-x64.zip
+          archive: false
+          if-no-files-found: error

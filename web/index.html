@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>BloodScroll</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="auth.css">
+  <link rel="stylesheet" href="discussion.css">
+  <script src="themes.js"></script>
+  <script src="core.js"></script>
+</head>
+<body>
+  <section id="login"><p class="empty">Запуск BloodScroll…</p></section>
+  <main id="news" hidden>
+    <header>
+      <div class="toolbar">
+        <button id="settings" aria-label="Настройки"></button>
+        <div id="brand"><strong>Новости</strong><small id="connection">BloodScroll</small></div>
+        <form id="search" hidden><input type="search" autocomplete="off" placeholder="Поиск в новостях" aria-label="Поиск в новостях" maxlength="256"></form>
+        <button id="find" aria-label="Поиск"></button>
+        <button id="refresh" aria-label="Обновить"></button>
+        <button id="layout" aria-label="Размер публикаций"></button>
+      </div>
+      <nav aria-label="Лента">
+        <button id="recommended">Для вас</button>
+        <button id="added">Добавленные</button>
+      </nav>
+    </header>
+    <div id="wall"></div>
+    <section id="stream" aria-label="Публикации"></section>
+    <div id="end" role="status"></div>
+    <button id="up" hidden aria-label="К началу"></button>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <script src="ui.js"></script>
+  <script src="auth.js"></script>
+  <script src="discussion.js"></script>
+  <script src="posts.js"></script>
+  <script src="settings.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
